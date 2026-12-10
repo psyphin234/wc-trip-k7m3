@@ -69,7 +69,7 @@ function nearestOnPath(ll) {
 }
 function nearestStop(ll, maxKm) {
   let best = null, bd = maxKm;
-  for (const s of [...T.stops, ...T.sideTrips]) { if (s.kind === "home") continue; const d = hav([s.lat, s.lon], ll); if (d < bd) { bd = d; best = s; } }
+  for (const s of [...T.stops, ...T.sideTrips]) { const d = hav([s.lat, s.lon], ll); if (d < bd) { bd = d; best = s; } }
   return best;
 }
 
