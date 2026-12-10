@@ -1,0 +1,424 @@
+{
+const T = window.TRIP, LEGS = window.ROUTE_LEGS || [];
+const $ = s => document.querySelector(s);
+const TZ = "Africa/Johannesburg";
+const RED = "#d4502a", BLUE = "#2f6f95";
+const FRESH_MS = 3 * 3600e3;
+// ?at=2026-12-19T12:00 previews the page at another SA time (for testing)
+const AT = (() => { const m = /[?&]at=([\dT:-]{16})/.exec(location.search); return m ? Date.parse(m[1] + ":00+02:00") - Date.now() : 0; })();
+const now = () => Date.now() + AT;
+
+/* ---------- geometry ---------- */
+const rad = Math.PI / 180;
+const hav = (a, b) => {
+  const d = Math.sin((b[0] - a[0]) * rad / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin((b[1] - a[1]) * rad / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(d));
+};
+const path = []; // [lat, lon, km, legId]
+LEGS.forEach(l => l.pts.forEach(p => {
+  const q = path[path.length - 1];
+  path.push([p[0], p[1], q ? q[2] + hav(q, p) : 0, l.id]);
+}));
+const OUT_KM = path.length ? path[path.length - 1][2] : 0;
+const TOTAL_KM = OUT_KM + T.homeKm;
+
+const S = {};
+let from = 0;
+T.stops.forEach(s => {
+  S[s.id] = s;
+  if (s.lat == null) { s.lat = path[0][0]; s.lon = path[0][1]; s.km = 0; return; }
+  let best = from, bd = Infinity;
+  for (let i = from; i < path.length; i++) { const d = hav(path[i], [s.lat, s.lon]); if (d < bd) { bd = d; best = i; } }
+  s.km = path[best][2]; from = best;
+});
+
+function pointAt(km) {
+  if (km <= 0) return [path[0][0], path[0][1]];
+  for (let i = 1; i < path.length; i++) {
+    if (path[i][2] >= km) {
+      const a = path[i - 1], b = path[i], f = (km - a[2]) / ((b[2] - a[2]) || 1);
+      return [a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])];
+    }
+  }
+  const z = path[path.length - 1]; return [z[0], z[1]];
+}
+function pathTo(km) {
+  const out = [];
+  for (const p of path) { if (p[2] > km) break; out.push([p[0], p[1]]); }
+  out.push(pointAt(km));
+  return out;
+}
+const homeLens = T.homeRoute.slice(1).map((p, i) => hav(T.homeRoute[i], p));
+const homeLen = homeLens.reduce((a, b) => a + b, 0);
+function homeTo(f) {
+  let left = f * homeLen; const out = [T.homeRoute[0]];
+  for (let i = 0; i < homeLens.length; i++) {
+    const a = T.homeRoute[i], b = T.homeRoute[i + 1];
+    if (left <= homeLens[i]) { const g = left / homeLens[i]; out.push([a[0] + g * (b[0] - a[0]), a[1] + g * (b[1] - a[1])]); return out; }
+    left -= homeLens[i]; out.push(b);
+  }
+  return out;
+}
+function nearestOnPath(ll) {
+  let bd = Infinity, km = 0;
+  for (const p of path) { const d = hav(p, ll); if (d < bd) { bd = d; km = p[2]; } }
+  return { d: bd, km };
+}
+function nearestStop(ll, maxKm) {
+  let best = null, bd = maxKm;
+  for (const s of [...T.stops, ...T.sideTrips]) { if (s.kind === "home") continue; const d = hav([s.lat, s.lon], ll); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+
+/* ---------- time ---------- */
+const ts = s => Date.parse(s + ":00+02:00");
+const parts = (t, o) => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: TZ, ...o }).formatToParts(t).map(p => [p.type, p.value]));
+const ymd = t => { const p = parts(t, { year: "numeric", month: "2-digit", day: "2-digit" }); return `${p.year}-${p.month}-${p.day}`; };
+const dayStr = t => { const p = parts(t, { weekday: "short", day: "numeric", month: "short" }); return `${p.weekday} ${p.day} ${p.month}`; };
+const hm = t => { const p = parts(t, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); return `${p.hour}:${p.minute}`; };
+const noon = d => Date.parse(d + "T12:00:00+02:00");
+const ago = t => {
+  const m = Math.round((now() - t) / 60000);
+  if (m < 2) return "just now";
+  if (m < 60) return `${m} min ago`;
+  if (m < 36 * 60) return `${Math.round(m / 60)} h ago`;
+  return `on ${dayStr(t)}`;
+};
+const fmtKm = k => Math.round(k).toLocaleString("en-US");
+
+/* ---------- where the plan says we are ---------- */
+const D = T.drives.map(d => ({ t0: ts(d[0]), t1: ts(d[1]), a: S[d[2]], b: S[d[3]] }));
+const H = T.homeDrives.map(h => ({ t0: ts(h[0]), t1: ts(h[1]), f0: h[2], f1: h[3] }));
+function plan(t) {
+  if (t < D[0].t0) return { state: "before", km: 0, stop: S.start, next: D[0] };
+  for (let i = 0; i < D.length; i++) {
+    const d = D[i];
+    if (t < d.t0) return { state: "at", km: D[i - 1].b.km, stop: D[i - 1].b, next: d };
+    if (t <= d.t1) return { state: "drive", km: d.a.km + (t - d.t0) / (d.t1 - d.t0) * (d.b.km - d.a.km), from: d.a, to: d.b, eta: d.t1 };
+  }
+  const last = D[D.length - 1].b;
+  if (t < H[0].t0) return { state: "at", km: last.km, stop: last, next: { t0: H[0].t0, home: true } };
+  for (let i = 0; i < H.length; i++) {
+    const h = H[i];
+    if (t < h.t0) return { state: "overnight", km: OUT_KM, ret: H[i - 1].f1, next: { t0: h.t0, home: true } };
+    if (t <= h.t1) return { state: "homeward", km: OUT_KM, ret: h.f0 + (t - h.t0) / (h.t1 - h.t0) * (h.f1 - h.f0), eta: H[H.length - 1].t1 };
+  }
+  return { state: "home", km: OUT_KM, ret: 1 };
+}
+
+/* ---------- status (check-ins) ---------- */
+let status = { checkins: [] };
+let famStatus = null;
+const LS = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const queue = () => { try { const q = JSON.parse(LS.get("tripQueue") || "[]"); return Array.isArray(q) ? q : []; } catch (e) { return []; } };
+const clean = list => (Array.isArray(list) ? list : []).filter(c => c && typeof c.t === "string" && !isNaN(Date.parse(c.t))).map(c => ({
+  t: c.t,
+  lat: typeof c.lat === "number" ? c.lat : null,
+  lon: typeof c.lon === "number" ? c.lon : null,
+  msg: typeof c.msg === "string" ? c.msg.slice(0, 140) : "",
+  stop: typeof c.stop === "string" ? c.stop.slice(0, 60) : "",
+  pending: !!c.pending
+}));
+function checkins() {
+  let base = status;
+  if (famStatus && (famStatus.updated || "") > (status.updated || "")) base = famStatus;
+  const pend = isFamily() ? queue().map(c => ({ ...c, pending: true })) : [];
+  const seen = new Set();
+  return clean([...pend, ...(base.checkins || [])]).filter(c => !seen.has(c.t) && seen.add(c.t)).sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+}
+async function loadStatus() {
+  try {
+    const r = await fetch("status.json?t=" + Date.now(), { cache: "no-store" });
+    if (r.ok) { const d = await r.json(); if (d && Array.isArray(d.checkins)) status = d; }
+  } catch (e) {}
+  render();
+}
+
+/* ---------- current position: fresh check-in beats the plan ---------- */
+function current() {
+  const t = now(), p = plan(t), list = checkins();
+  const loc = list.find(c => c.lat != null);
+  const cur = { p, list, loc, fresh: false, km: p.km, ret: p.ret || 0, ll: null };
+  if (loc && t - Date.parse(loc.t) < FRESH_MS && t - Date.parse(loc.t) > -6e5) {
+    cur.fresh = true; cur.ll = [loc.lat, loc.lon];
+    if (!p.ret) { const n = nearestOnPath(cur.ll); if (n.d < 15) cur.km = n.km; }
+  } else {
+    cur.ll = p.ret ? homeTo(p.ret).pop() : pointAt(p.km);
+  }
+  return cur;
+}
+
+/* ---------- map ---------- */
+let map = null, doneLine, doneHome, usMarker;
+function initMap() {
+  if (!window.L || !path.length) { $("#map").textContent = "The map could not load. The route list below still works."; return; }
+  const dark = document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  map = L.map("map", { scrollWheelZoom: false, zoomSnap: 0.5, attributionControl: true });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+  }).addTo(map);
+  document.documentElement.classList.toggle("darkmap", dark);
+  L.polyline(T.homeRoute, { color: BLUE, weight: 3, opacity: .7, dashArray: "6 9" }).addTo(map);
+  LEGS.forEach(l => L.polyline(l.pts, { color: BLUE, weight: 4, opacity: .85 }).addTo(map));
+  doneLine = L.polyline([], { color: RED, weight: 6, opacity: .95 }).addTo(map);
+  doneHome = L.polyline([], { color: RED, weight: 5, opacity: .95, dashArray: "6 9" }).addTo(map);
+  const pin = (cls, size) => L.divIcon({ className: "", html: `<div class="pin ${cls}" style="width:${size}px;height:${size}px"></div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+  const narrow = $("#map").clientWidth < 600;
+  T.stops.forEach(s => {
+    const night = s.kind === "night" || s.kind === "home";
+    const m = L.marker([s.lat, s.lon], { icon: pin(s.kind, night ? 18 : 11), keyboard: false, title: s.name }).addTo(map);
+    m.bindTooltip(narrow ? (s.short || s.name) : s.name + (s.nights ? ", " + s.nights : ""), { className: "lbl", direction: s.side || "right", offset: [s.side === "left" ? -10 : 10, 0], permanent: night });
+  });
+  T.sideTrips.forEach(s => L.marker([s.lat, s.lon], { icon: pin("side", 14), keyboard: false }).addTo(map).bindTooltip(`${s.name}: ${s.note}`, { className: "lbl", direction: "top" }));
+  usMarker = L.marker(pointAt(0), { icon: L.divIcon({ className: "", html: '<div class="us" style="width:22px;height:22px"><b></b><i></i></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 1000, title: "Where we are" }).addTo(map);
+  fitAll();
+  $("#btnAll").onclick = fitAll;
+  $("#btnUs").onclick = () => map.setView(usMarker.getLatLng(), 10);
+}
+function fitAll() {
+  if (!map) return;
+  const n = $("#map").clientWidth < 600;
+  map.fitBounds(L.latLngBounds([...path.map(p => [p[0], p[1]]), ...T.homeRoute]), { paddingTopLeft: [n ? 80 : 170, 30], paddingBottomRight: [n ? 80 : 110, 60] });
+}
+function showDay(day) {
+  if (!map) return;
+  if (day.legs) map.fitBounds(L.latLngBounds(LEGS.filter(l => day.legs.includes(l.id)).flatMap(l => l.pts)), { padding: [30, 30] });
+  else if (day.home) map.fitBounds(L.latLngBounds(T.homeRoute), { padding: [30, 30] });
+  else if (day.at) map.setView([S[day.at].lat, S[day.at].lon], 11);
+  $("#map").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+}
+
+/* ---------- render ---------- */
+const STRIP = ["start", "redsands", "kakamas", "hondeklip", "waterval", "yzerfontein"];
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function renderTop(cur) {
+  const nowT = now(), today = ymd(nowT);
+  const driven = Math.min(cur.km, OUT_KM) + (cur.ret || 0) * T.homeKm;
+  $("#kmDone").textContent = fmtKm(driven);
+  $("#kmTotal").textContent = fmtKm(TOTAL_KM);
+  $("#kmBar").style.width = Math.min(100, driven / TOTAL_KM * 100).toFixed(1) + "%";
+  const n = Math.round((noon(today) - noon("2026-12-15")) / 864e5) + 1;
+  if (n >= 1 && n <= 20) $("#dayline").textContent = `Day ${n} of 20, ${dayStr(nowT)}`;
+  else if (n > 20) $("#dayline").textContent = "Trip over. Thanks for following along.";
+}
+
+function renderNow(cur) {
+  const p = cur.p, nowT = now();
+  let kind = "Right now", where = "", src = "", next = "";
+  const near = nearestStop(cur.ll, 25);
+  if (cur.fresh) {
+    kind = `Checked in ${ago(Date.parse(cur.loc.t))}`;
+    where = cur.loc.stop ? `At ${cur.loc.stop}` : near ? `Near ${near.name}` : "On the road";
+    if (p.state === "drive" && !cur.loc.stop) where += `, heading for ${p.to.name}`;
+    src = cur.loc.msg ? `“${cur.loc.msg}”` : "";
+  } else {
+    kind = "Best guess from our plan";
+    if (p.state === "before") {
+      const days = Math.round((noon(ymd(p.next.t0)) - noon(ymd(nowT))) / 864e5);
+      kind = "Countdown";
+      where = days <= 0 ? `Leaving today at ${hm(p.next.t0)}` : days === 1 ? `Leaving tomorrow at ${hm(p.next.t0)}` : `Leaving in ${days} days`;
+    } else if (p.state === "drive") {
+      const nearPlan = nearestStop(cur.ll, 30);
+      where = nearPlan && nearPlan !== p.to ? `Near ${nearPlan.name}, heading for ${p.to.name}` : `On the road to ${p.to.name}`;
+    } else if (p.state === "at") where = `At ${p.stop.name}`;
+    else if (p.state === "overnight") where = "Stopped for the night on the way home";
+    else if (p.state === "homeward") where = "On the way home";
+    else where = "Home again";
+    src = cur.loc ? `Last check-in ${ago(Date.parse(cur.loc.t))}.` : p.state === "before" ? "" : "No check-ins yet.";
+  }
+  if (p.state === "drive") next = `<b>${esc(p.to.name)}</b>about ${hm(p.eta)}, ${fmtKm(Math.max(0, p.to.km - cur.km))} km to go`;
+  else if (p.state === "before" || p.state === "at") next = p.next.home ? `<b>Heading home</b>${dayStr(p.next.t0)}, about ${hm(p.next.t0)}` : `<b>Next: ${esc(p.next.b.name)}</b>leaving ${dayStr(p.next.t0)} about ${hm(p.next.t0)}`;
+  else if (p.state === "overnight" || p.state === "homeward") next = `<b>Home</b>${dayStr(H[H.length - 1].t1)}, rough guess`;
+  $("#nowKind").textContent = kind;
+  $("#nowWhere").textContent = where;
+  $("#nowSrc").textContent = src;
+  $("#nowNext").innerHTML = next;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function renderStrip(cur) {
+  const ol = $("#strip"); ol.textContent = "";
+  const items = STRIP.map(id => S[id]);
+  let pos;
+  if (cur.ret) pos = items.length - 1 + cur.ret;
+  else {
+    pos = 0;
+    for (let i = 0; i < items.length - 1; i++) if (cur.km >= items[i].km) pos = i + Math.min(1, (cur.km - items[i].km) / ((items[i + 1].km - items[i].km) || 1));
+    if (cur.km >= items[items.length - 1].km - .5) pos = items.length - 1;
+  }
+  const all = [...items.map(s => [s.short || s.name, s.nights || "Leave 15 Dec"]), ["Home", "about 4 Jan"]];
+  all.forEach((a, i) => {
+    const li = el("li", Math.abs(pos - i) < .03 ? "here" : i < pos ? "done" : "");
+    li.append(el("b", "", a[0]), el("span", "", a[1])); ol.append(li);
+  });
+  const fill = el("i", "strip-fill"); ol.append(fill);
+  requestAnimationFrame(() => {
+    const lis = ol.querySelectorAll("li"), i = Math.floor(pos), f = pos - i;
+    const c = k => lis[k] ? lis[k].offsetLeft + lis[k].offsetWidth / 2 : 0;
+    const x = c(i) + (lis[i + 1] ? f * (c(i + 1) - c(i)) : 0);
+    fill.style.width = Math.max(0, x - 12) + "px";
+    const box = ol.parentElement;
+    if (box.scrollWidth > box.clientWidth) box.scrollLeft = Math.max(0, x - box.clientWidth / 2);
+  });
+}
+
+function renderDays() {
+  const today = ymd(now()), ol = $("#days"); ol.textContent = "";
+  T.days.forEach(d => {
+    const end = d.to || d.d, isToday = today >= d.d && today <= end;
+    const li = el("li", isToday ? "today" : end < today ? "past" : "");
+    li.tabIndex = 0;
+    const when = el("div", "when", d.to ? `${dayStr(noon(d.d)).slice(4)} to ${dayStr(noon(d.to)).slice(4)}` : dayStr(noon(d.d)));
+    when.append(el("span", "", `Day ${d.n}`));
+    const body = el("div");
+    const h = el("h3", "", d.title); if (isToday) h.append(el("span", "chip", "Today"));
+    const meta = [d.km ? `${fmtKm(d.km)} km` + (d.hrs ? `, ${d.hrs}` : "") : "", `Night: ${d.night}`].filter(Boolean).join(". ");
+    body.append(h, el("p", "", d.text), el("p", "meta", meta));
+    li.append(when, body);
+    li.onclick = () => showDay(d);
+    li.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showDay(d); } };
+    ol.append(li);
+  });
+}
+
+function renderLog(list) {
+  const ul = $("#log"); ul.textContent = "";
+  if (!list.length) { ul.append(el("li", "empty", "Nothing yet. Our first check-in will appear here once we're on the road.")); return; }
+  list.slice(0, 40).forEach(c => {
+    const li = el("li"), t = Date.parse(c.t);
+    const near = c.lat != null ? nearestStop([c.lat, c.lon], 30) : null;
+    li.append(el("time", "", `${dayStr(t)}, ${hm(t)}`));
+    li.append(el("span", "pl", c.stop ? c.stop : near ? `Near ${near.name}` : c.lat != null ? "On the road" : "Message"));
+    if (c.msg) li.append(el("span", "m", c.msg));
+    if (c.pending) li.append(el("span", "wait", "Waiting for signal on this phone"));
+    ul.append(li);
+  });
+}
+
+function render() {
+  const cur = current();
+  renderTop(cur); renderNow(cur); renderStrip(cur); renderLog(cur.list);
+  if (map) {
+    usMarker.setLatLng(cur.ll);
+    doneLine.setLatLngs(pathTo(Math.min(cur.km, OUT_KM)));
+    doneHome.setLatLngs(cur.ret ? homeTo(cur.ret) : []);
+  }
+}
+
+/* ---------- family check-in (#family) ---------- */
+function isFamily() { return location.hash === "#family"; }
+const tok = () => LS.get("tripToken") || "";
+const API = `https://api.github.com/repos/${T.repo}/contents/status.json`;
+async function gh(method, body) {
+  const r = await fetch(API + (method === "GET" ? `?ref=${T.branch}&t=${Date.now()}` : ""), {
+    method, cache: "no-store",
+    headers: { Authorization: "Bearer " + tok(), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!r.ok) { const e = new Error("GitHub " + r.status); e.status = r.status; throw e; }
+  return r.json();
+}
+const b64d = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, "")), c => c.charCodeAt(0)));
+const b64e = s => { let b = ""; for (const x of new TextEncoder().encode(s)) b += String.fromCharCode(x); return btoa(b); };
+async function commit(mutate, message) {
+  for (let attempt = 0; ; attempt++) {
+    const cur = await gh("GET");
+    let d; try { d = JSON.parse(b64d(cur.content)); } catch (e) { d = {}; }
+    if (!Array.isArray(d.checkins)) d.checkins = [];
+    mutate(d);
+    d.checkins.sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+    d.updated = new Date().toISOString();
+    try { await gh("PUT", { message, content: b64e(JSON.stringify(d, null, 1) + "\n"), sha: cur.sha, branch: T.branch }); return d; }
+    catch (e) { if (attempt || (e.status !== 409 && e.status !== 422)) throw e; }
+  }
+}
+function setState(msg, bad) { const m = $("#ciState"); m.textContent = msg; m.classList.toggle("bad", !!bad); }
+let flushing = false;
+async function flush() {
+  const q = queue();
+  if (!q.length || !tok() || flushing) return;
+  flushing = true; setState(q.length > 1 ? `Sending ${q.length} check-ins` : "Sending");
+  try {
+    const sent = new Set(q.map(c => c.t));
+    famStatus = await commit(d => { const have = new Set(d.checkins.map(c => c.t)); d.checkins = [...q.filter(c => !have.has(c.t)), ...d.checkins].slice(0, 120); }, "Check-in");
+    LS.set("tripQueue", JSON.stringify(queue().filter(c => !sent.has(c.t))));
+    setState("Sent. Friends will see it within a few minutes.");
+  } catch (e) {
+    setState([401, 403, 404].includes(e.status) ? "GitHub refused the token. Check it has write access to this trip, or save a new one." : "No signal right now. It's saved on this phone and will be sent when you're back online.", true);
+  } finally { flushing = false; render(); }
+}
+function addCheckin(extra) {
+  const c = { t: new Date().toISOString(), ...extra };
+  const m = $("#ciMsg").value.trim().slice(0, 140);
+  if (m) c.msg = m;
+  if (c.lat == null && !c.msg) { setState("Type a message first.", true); return; }
+  const q = queue(); q.unshift(c); LS.set("tripQueue", JSON.stringify(q));
+  $("#ciMsg").value = ""; render(); flush();
+}
+const r2 = x => Math.round(x * 100) / 100;
+function initFamily() {
+  const sec = $("#family");
+  const show = () => {
+    sec.hidden = !isFamily();
+    $("#famSetup").hidden = !!tok(); $("#famMain").hidden = !tok();
+    render(); if (isFamily()) flush();
+  };
+  addEventListener("hashchange", show);
+  const sel = $("#ciStop");
+  [...T.stops.filter(s => s.kind !== "home"), ...T.sideTrips].forEach(s => { const o = el("option", "", s.name); o.value = s.name; sel.append(o); });
+  $("#tokSave").onclick = async () => {
+    const v = $("#tok").value.trim(), m = $("#tokMsg");
+    if (!v) { m.textContent = "Paste the token first."; return; }
+    LS.set("tripToken", v); m.textContent = "Checking";
+    try { await gh("GET"); $("#tok").value = ""; m.textContent = ""; show(); setState("Token works. You can check in."); }
+    catch (e) {
+      if ([401, 403, 404].includes(e.status)) { LS.del("tripToken"); m.textContent = "GitHub refused that token. Check it's for this trip with Contents read and write."; }
+      else { $("#tok").value = ""; show(); setState("Saved. Couldn't test it without signal; it will be used when you're online."); }
+    }
+  };
+  $("#tokForget").onclick = () => { LS.del("tripToken"); show(); };
+  $("#ciGps").onclick = e => {
+    const b = e.currentTarget;
+    if (!navigator.geolocation) { setState("This browser can't share location. Pick a stop instead.", true); return; }
+    b.disabled = true; setState("Getting your location");
+    navigator.geolocation.getCurrentPosition(
+      p => { b.disabled = false; addCheckin({ lat: r2(p.coords.latitude), lon: r2(p.coords.longitude) }); },
+      err => { b.disabled = false; setState(err.code === 1 ? "Location is blocked for this site. Allow it in the browser settings, or pick a stop below." : "No GPS fix. Try again outside, or pick a stop below.", true); },
+      { enableHighAccuracy: true, timeout: 25000, maximumAge: 120000 });
+  };
+  $("#ciNoLoc").onclick = () => addCheckin({});
+  $("#ciStopGo").onclick = () => {
+    const s = [...T.stops, ...T.sideTrips].find(x => x.name === sel.value);
+    if (s) addCheckin({ lat: s.lat, lon: s.lon, stop: s.name });
+  };
+  let armed = 0;
+  $("#ciUndo").onclick = async e => {
+    const b = e.currentTarget;
+    if (Date.now() - armed > 4000) { armed = Date.now(); b.textContent = "Tap again to remove it"; setTimeout(() => { b.textContent = "Remove last check-in"; }, 4000); return; }
+    armed = 0; b.textContent = "Remove last check-in";
+    const q = queue();
+    if (q.length) { q.shift(); LS.set("tripQueue", JSON.stringify(q)); setState("Removed the unsent check-in."); render(); return; }
+    try { famStatus = await commit(d => { d.checkins.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); d.checkins.shift(); }, "Remove last check-in"); setState("Removed."); render(); }
+    catch (err) { setState("Couldn't remove it right now. Try again with signal.", true); }
+  };
+  addEventListener("online", flush);
+  setInterval(() => { if (isFamily()) flush(); }, 60000);
+  show();
+}
+
+/* ---------- start ---------- */
+renderDays();
+initMap();
+initFamily();
+render();
+loadStatus();
+setInterval(loadStatus, 120000);
+setInterval(render, 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadStatus(); renderDays(); } });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+}

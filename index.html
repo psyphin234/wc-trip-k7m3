@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-ZA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>West Coast road trip</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="strict-origin">
+<meta name="theme-color" content="#0b3a57">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="band top">
+  <div class="wrap top-grid">
+    <div class="top-title">
+      <ul class="shields" aria-label="Main roads"><li>N14</li><li>N7</li><li>R27</li></ul>
+      <h1>Our West Coast road trip</h1>
+      <p class="sub" id="dayline">Centurion to Yzerfontein and back, 15 Dec 2026 to 3 Jan 2027</p>
+    </div>
+    <div class="odo" aria-live="polite">
+      <div class="odo-num"><span id="kmDone">0</span><small> km</small></div>
+      <div class="odo-of">driven of about <span id="kmTotal">3,330</span> km</div>
+      <div class="bar" aria-hidden="true"><i id="kmBar"></i></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="wrap now-wrap">
+    <div class="now" id="now">
+      <span class="dot" id="nowDot" aria-hidden="true"></span>
+      <div>
+        <p class="now-k" id="nowKind">Right now</p>
+        <p class="now-where" id="nowWhere">Working out where we are</p>
+        <p class="now-src" id="nowSrc"></p>
+      </div>
+      <p class="now-next" id="nowNext"></p>
+    </div>
+  </section>
+
+  <section class="mapwrap">
+    <div id="map" role="region" aria-label="Map of the route"></div>
+    <div class="map-btns">
+      <button id="btnAll" type="button">Whole trip</button>
+      <button id="btnUs" type="button">Zoom to us</button>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="scroll strip-box"><ol class="strip" id="strip"></ol></div>
+  </section>
+
+  <section class="wrap cols">
+    <div>
+      <h2>Day by day</h2>
+      <ol class="days" id="days"></ol>
+    </div>
+    <div>
+      <h2>From the road</h2>
+      <p class="hint">Check-ins we post when we have signal.</p>
+      <ul class="log" id="log"></ul>
+    </div>
+  </section>
+
+  <section class="wrap family" id="family" hidden>
+    <h2>Family check-in</h2>
+    <div id="famSetup" class="panel">
+      <p>Paste the trip's GitHub token once. It is kept on this phone only and is never shown on the page.</p>
+      <label for="tok">Token</label>
+      <input id="tok" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+      <div class="row"><button id="tokSave" type="button" class="pri">Save on this phone</button></div>
+      <p class="msg" id="tokMsg" role="status"></p>
+    </div>
+    <div id="famMain" class="panel" hidden>
+      <label for="ciMsg">Message (optional)</label>
+      <textarea id="ciMsg" maxlength="140" rows="2" placeholder="Fuel stop in Springbok, all good"></textarea>
+      <div class="row">
+        <button id="ciGps" type="button" class="pri">Check in with my location</button>
+        <button id="ciNoLoc" type="button">Post message only</button>
+      </div>
+      <label for="ciStop">No GPS? Pick where we are</label>
+      <div class="row">
+        <select id="ciStop"></select>
+        <button id="ciStopGo" type="button">Check in here</button>
+      </div>
+      <p class="msg" id="ciState" role="status"></p>
+      <div class="row small">
+        <button id="ciUndo" type="button">Remove last check-in</button>
+        <button id="tokForget" type="button">Forget token</button>
+      </div>
+      <p class="hint">Locations are rounded to about 1 km before they are saved. With no signal, check-ins wait on this phone and are sent when signal returns.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Times are South African time. When we haven't checked in recently, the dot follows our plan, so it's a best guess. The Namaqualand coast (21 to 23 Dec) has little or no signal.</p>
+  <p>Map data &copy; OpenStreetMap contributors.</p>
+</footer>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="js/data.js"></script>
+<script src="js/trip.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
