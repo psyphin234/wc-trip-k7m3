@@ -116,6 +116,11 @@ button:disabled{opacity:.55;cursor:wait}
 .row select{flex:1 1 200px;width:auto}
 .row.small button{font-size:14px;font-weight:400}
 .msg{min-height:1.5em;margin:10px 0 0;font-weight:600}
+.auto{margin-top:14px;padding-top:6px;border-top:1px solid var(--line)}
+.panel .tog{display:flex;gap:12px;align-items:center;min-height:44px;margin:4px 0;font-weight:600;cursor:pointer}
+.panel .tog input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--red)}
+.auto .hint{margin:4px 0 0}
+.log .au{display:block;font-size:13px;color:var(--muted)}
 .msg.bad{color:var(--red)}
 
 .foot{margin-top:48px;padding-top:20px;padding-bottom:max(32px,env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);color:var(--muted);font-size:14px}

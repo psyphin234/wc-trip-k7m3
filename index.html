@@ -84,6 +84,11 @@
         <button id="ciGps" type="button" class="pri">Check in with my location</button>
         <button id="ciNoLoc" type="button">Post message only</button>
       </div>
+      <div class="auto">
+        <label class="tog" for="autoOn"><input type="checkbox" id="autoOn"> Auto check-in every 30 min</label>
+        <label class="tog" for="autoWake"><input type="checkbox" id="autoWake"> Keep the screen on (use with a car charger)</label>
+        <p class="hint" id="autoState" role="status"></p>
+      </div>
       <label for="ciStop">No GPS? Pick where we are</label>
       <div class="row">
         <select id="ciStop"></select>

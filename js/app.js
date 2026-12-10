@@ -121,6 +121,7 @@ const clean = list => (Array.isArray(list) ? list : []).filter(c => c && typeof 
   lon: typeof c.lon === "number" ? c.lon : null,
   msg: typeof c.msg === "string" ? c.msg.slice(0, 140) : "",
   stop: typeof c.stop === "string" ? c.stop.slice(0, 60) : "",
+  auto: c.auto === true,
   pending: !!c.pending
 }));
 function checkins() {
@@ -289,12 +290,13 @@ function renderDays() {
 function renderLog(list) {
   const ul = $("#log"); ul.textContent = "";
   if (!list.length) { ul.append(el("li", "empty", "Nothing yet. Our first check-in will appear here once we're on the road.")); return; }
-  list.slice(0, 40).forEach(c => {
+  list.filter((c, i) => i === 0 || !c.auto || c.msg).slice(0, 40).forEach(c => {
     const li = el("li"), t = Date.parse(c.t);
     const near = c.lat != null ? nearestStop([c.lat, c.lon], 30) : null;
     li.append(el("time", "", `${dayStr(t)}, ${hm(t)}`));
     li.append(el("span", "pl", c.stop ? c.stop : near ? `Near ${near.name}` : c.lat != null ? "On the road" : "Message"));
     if (c.msg) li.append(el("span", "m", c.msg));
+    if (c.auto) li.append(el("span", "au", "Automatic update"));
     if (c.pending) li.append(el("span", "wait", "Waiting for signal on this phone"));
     ul.append(li);
   });
@@ -345,7 +347,11 @@ async function flush() {
   flushing = true; setState(q.length > 1 ? `Sending ${q.length} check-ins` : "Sending");
   try {
     const sent = new Set(q.map(c => c.t));
-    famStatus = await commit(d => { const have = new Set(d.checkins.map(c => c.t)); d.checkins = [...q.filter(c => !have.has(c.t)), ...d.checkins].slice(0, 120); }, "Check-in");
+    famStatus = await commit(d => {
+      const have = new Set(d.checkins.map(c => c.t));
+      const all = [...q.filter(c => !have.has(c.t)), ...d.checkins].sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+      d.checkins = [...all.filter(c => !c.auto).slice(0, 150), ...all.filter(c => c.auto).slice(0, 20)];
+    }, q.every(c => c.auto) ? "Automatic check-in" : "Check-in");
     LS.set("tripQueue", JSON.stringify(queue().filter(c => !sent.has(c.t))));
     setState("Sent. Friends will see it within a few minutes.");
   } catch (e) {
@@ -361,6 +367,43 @@ function addCheckin(extra) {
   $("#ciMsg").value = ""; render(); flush();
 }
 const r2 = x => Math.round(x * 100) / 100;
+
+/* Automatic check-in every 30 min, only while the #family page is open on screen */
+const AUTO_MS = 30 * 60e3;
+let wake = null, autoBusy = false;
+const autoOn = () => LS.get("tripAuto") === "1";
+function autoMsg(extra) {
+  const at = Number(LS.get("tripAutoAt") || 0);
+  $("#autoState").textContent = autoOn()
+    ? `${extra ? extra + " " : ""}Next one about ${hm(Math.max(Date.now(), at + AUTO_MS))}. It only runs while this page is open on screen.`
+    : "Off. When on, it only runs while this page is open on screen.";
+}
+function autoTick(force) {
+  if (!autoOn() || !tok() || !isFamily() || document.hidden || autoBusy || !navigator.geolocation) return;
+  if (!force && Date.now() - Number(LS.get("tripAutoAt") || 0) < AUTO_MS) return;
+  autoBusy = true; LS.set("tripAutoAt", String(Date.now()));
+  navigator.geolocation.getCurrentPosition(p => {
+    autoBusy = false;
+    const ll = [r2(p.coords.latitude), r2(p.coords.longitude)];
+    const prev = checkins().find(c => c.lat != null);
+    if (prev && hav([prev.lat, prev.lon], ll) < 1 && Date.now() - Date.parse(prev.t) < 2.5 * 3600e3) { autoMsg(`Not moved since ${hm(Date.parse(prev.t))}, so nothing sent.`); return; }
+    const q = queue(); q.unshift({ t: new Date().toISOString(), lat: ll[0], lon: ll[1], auto: true }); LS.set("tripQueue", JSON.stringify(q));
+    render(); flush(); autoMsg(`Sent at ${hm(Date.now())}.`);
+  }, err => {
+    autoBusy = false;
+    if (err.code !== 1) LS.set("tripAutoAt", String(Date.now() - AUTO_MS + 5 * 60e3)); // retry in 5 min
+    autoMsg(err.code === 1 ? "Location is blocked for this site: allow it in the browser settings." : "No GPS fix this time.");
+  }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 300000 });
+}
+async function wakeOn() {
+  try {
+    if (LS.get("tripWake") === "1" && autoOn() && isFamily() && !document.hidden && "wakeLock" in navigator && !wake) {
+      wake = await navigator.wakeLock.request("screen");
+      wake.addEventListener("release", () => { wake = null; });
+    }
+  } catch (e) { wake = null; }
+}
+function wakeOff() { if (wake) { wake.release().catch(() => {}); wake = null; } }
 function initFamily() {
   const sec = $("#family");
   const show = () => {
@@ -406,9 +449,21 @@ function initFamily() {
     try { famStatus = await commit(d => { d.checkins.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); d.checkins.shift(); }, "Remove last check-in"); setState("Removed."); render(); }
     catch (err) { setState("Couldn't remove it right now. Try again with signal.", true); }
   };
+  $("#autoOn").checked = autoOn();
+  $("#autoWake").checked = LS.get("tripWake") === "1";
+  $("#autoOn").onchange = e => {
+    LS.set("tripAuto", e.target.checked ? "1" : "0");
+    if (e.target.checked) { autoTick(true); wakeOn(); } else wakeOff();
+    autoMsg();
+  };
+  $("#autoWake").onchange = e => { LS.set("tripWake", e.target.checked ? "1" : "0"); if (e.target.checked) wakeOn(); else wakeOff(); };
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { autoTick(); wakeOn(); } });
+  addEventListener("hashchange", () => { if (isFamily()) { autoTick(); wakeOn(); } else wakeOff(); });
   addEventListener("online", flush);
-  setInterval(() => { if (isFamily()) flush(); }, 60000);
+  setInterval(() => { if (isFamily()) { flush(); autoTick(); } }, 60000);
+  autoMsg();
   show();
+  autoTick(); wakeOn();
 }
 
 /* ---------- start ---------- */
