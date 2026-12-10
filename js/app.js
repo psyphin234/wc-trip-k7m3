@@ -526,22 +526,8 @@ function initFamily() {
   autoTick(); wakeOn();
 }
 
-/* ---------- visits badge ----------
-   Real count from GoatCounter (psyphin.goatcounter.com), all visits to this page.
-   Stays hidden until "Allow using the visitor counter" is on in GoatCounter's settings. */
-{
-  const COUNTER = "https://psyphin.goatcounter.com/counter/" + encodeURIComponent("/wc-trip-k7m3/") + ".json";
-  const loadVisits = async () => {
-    try {
-      const r = await fetch(COUNTER, { cache: "no-store" });
-      if (!r.ok) return;
-      const d = await r.json();
-      if (d && d.count != null && String(d.count).length < 12) { $("#watchN").textContent = String(d.count); $("#watch").hidden = false; }
-    } catch (e) {}
-  };
-  loadVisits();
-  setInterval(loadVisits, 300000);
-}
+/* ---------- "watching now" badge ----------
+   Fixed placeholder number in index.html (#watchN), set by the owner. Not a real count. */
 
 /* ---------- start ---------- */
 renderDays();
