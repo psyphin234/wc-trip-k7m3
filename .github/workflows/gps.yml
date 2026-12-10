@@ -28,7 +28,7 @@ jobs:
             git fetch -q origin main && git reset -q --hard origin/main
             out=$(python3 .github/scripts/add_gps.py); echo "$out"
             [ "$(echo "$out" | tail -1)" = "changed" ] || exit 0
-            git commit -qam "GPS check-in" && git push -q origin HEAD:main && echo "pushed=1" >> "$GITHUB_ENV" && break
+            git add status.json track.json && git commit -qm "GPS check-in" && git push -q origin HEAD:main && echo "pushed=1" >> "$GITHUB_ENV" && break
             echo "Push failed, retrying"; sleep $((i * 5))
           done
       - name: Rebuild the site

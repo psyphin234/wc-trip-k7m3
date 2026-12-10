@@ -112,6 +112,8 @@ function plan(t) {
 
 /* ---------- status (check-ins) ---------- */
 let status = { checkins: [] };
+let track = []; // [isoTime, lat, lon] recorded by the phone
+const ISO = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 let famStatus = null;
 const LS = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -140,6 +142,13 @@ async function loadStatus() {
     const r = await fetch("status.json?t=" + Date.now(), { cache: "no-store" });
     if (r.ok) { const d = await r.json(); if (d && Array.isArray(d.checkins)) status = d; }
   } catch (e) {}
+  try {
+    const r = await fetch("track.json?t=" + Date.now(), { cache: "no-store" });
+    if (r.ok) {
+      const d = await r.json();
+      if (d && Array.isArray(d.points)) track = d.points.filter(p => Array.isArray(p) && ISO.test(p[0]) && typeof p[1] === "number" && typeof p[2] === "number");
+    }
+  } catch (e) {}
   render();
 }
 
@@ -158,7 +167,25 @@ function current() {
 }
 
 /* ---------- map ---------- */
-let map = null, doneLine, doneHome, usMarker;
+let map = null, doneLine, doneHome, usMarker, trackLine;
+const zoomLabels = []; // [marker, text, options]: labels shown only when zoomed in
+const labelOn = new Map();
+function syncLabels() {
+  const on = map.getZoom() >= 7;
+  for (const [m, text, o] of zoomLabels) {
+    if (labelOn.get(m) === on) continue;
+    m.unbindTooltip(); m.bindTooltip(text, { ...o, permanent: on }); labelOn.set(m, on);
+  }
+}
+function popupFor(s) {
+  const box = el("div", "pop");
+  box.append(el("b", "", s.name));
+  const sub = [s.kind === "fuel" ? (s.opt ? "Fuel stop (optional)" : "Fuel stop") : s.kind === "permit" ? "Park permit" : "", s.nights || s.when || ""].filter(Boolean).join(", ");
+  if (sub) box.append(el("span", "", sub));
+  if (s.note) box.append(el("p", "", s.note));
+  return box;
+}
+const PUMP = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M2.5 2h7v12h-7zM4 3.5v3.5h4V3.5z"/><path d="M9.5 6h1.3c.5 0 .9.4.9.9v4.3a1 1 0 0 0 2 0V5.6L12 3.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>';
 function initMap() {
   if (!window.L || !path.length) { $("#map").textContent = "The map could not load. The route list below still works."; return; }
   const dark = document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
@@ -175,12 +202,24 @@ function initMap() {
   const narrow = $("#map").clientWidth < 600;
   T.stops.forEach(s => {
     const night = s.kind === "night" || s.kind === "home";
-    const m = L.marker([s.lat, s.lon], { icon: pin(s.kind, night ? 18 : 11), keyboard: false, title: s.name }).addTo(map);
-    m.bindTooltip(narrow ? (s.short || s.name) : s.name + (s.nights ? ", " + s.nights : ""), { className: "lbl", direction: s.side || "right", offset: [s.side === "left" ? -10 : 10, 0], permanent: night });
+    let icon;
+    if (s.kind === "fuel") icon = L.divIcon({ className: "", html: `<div class="fuel${s.opt ? " opt" : ""}">${PUMP}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] });
+    else if (s.kind === "permit") icon = L.divIcon({ className: "", html: '<div class="park"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
+    else icon = pin(s.kind, night ? 18 : 11);
+    const m = L.marker([s.lat, s.lon], { icon, keyboard: false, title: s.name, zIndexOffset: night ? 200 : s.kind === "permit" ? 150 : 0 }).addTo(map);
+    m.bindPopup(popupFor(s), { closeButton: true, maxWidth: 260 });
+    const o = { className: "lbl", direction: s.side || "right", offset: [s.side === "left" ? -10 : 10, 0] };
+    if (night) m.bindTooltip(narrow ? (s.short || s.name) : s.name + (s.nights ? ", " + s.nights : ""), { ...o, permanent: true });
+    else if (s.kind === "permit") m.bindTooltip(`${s.short || s.name}: permit`, { ...o, className: "lbl park-lbl", permanent: true });
+    else if (s.kind === "fuel") zoomLabels.push([m, `Fuel${s.opt ? " (optional)" : ""}: ${s.short || s.name}`, { ...o, className: "lbl fuel-lbl" }]);
+    else m.bindTooltip(s.name, o);
   });
   T.sideTrips.forEach(s => L.marker([s.lat, s.lon], { icon: pin("side", 14), keyboard: false }).addTo(map).bindTooltip(`${s.name}: ${s.note}`, { className: "lbl", direction: "top" }));
+  trackLine = L.polyline([], { color: "#ff1fb4", weight: 3.5, opacity: .95 }).addTo(map);
   usMarker = L.marker(pointAt(0), { icon: L.divIcon({ className: "", html: '<div class="us"><img src="img/rig.png" alt="" width="84" height="19"><b></b><i></i></div>', iconSize: [84, 40], iconAnchor: [42, 28] }), zIndexOffset: 1000, title: "Where we are" }).addTo(map);
   fitAll();
+  syncLabels();
+  map.on("zoomend", syncLabels);
   $("#btnAll").onclick = fitAll;
   $("#btnUs").onclick = () => map.setView(usMarker.getLatLng(), 10);
 }
@@ -313,6 +352,7 @@ function render() {
     usMarker.setLatLng(cur.ll);
     doneLine.setLatLngs(pathTo(Math.min(cur.km, OUT_KM)));
     doneHome.setLatLngs(cur.ret ? homeTo(cur.ret) : []);
+    trackLine.setLatLngs(track.map(p => [p[1], p[2]]));
   }
 }
 
@@ -429,6 +469,15 @@ function initFamily() {
     }
   };
   $("#tokForget").onclick = () => { LS.del("tripToken"); show(); };
+  $("#gpxBtn").onclick = () => {
+    if (!track.length) { $("#gpxState").textContent = "No track points recorded yet."; return; }
+    const pts = track.map(p => `   <trkpt lat="${p[1]}" lon="${p[2]}"><time>${p[0]}</time></trkpt>`).join("\n");
+    const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="West Coast road trip tracker" xmlns="http://www.topografix.com/GPX/1/1">\n <trk><name>West Coast road trip</name><trkseg>\n${pts}\n </trkseg></trk>\n</gpx>\n`;
+    const url = URL.createObjectURL(new Blob([gpx], { type: "application/gpx+xml" }));
+    const a = el("a"); a.href = url; a.download = "west-coast-road-trip.gpx"; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    $("#gpxState").textContent = `Downloaded ${track.length.toLocaleString("en-US")} points.`;
+  };
   $("#ciGps").onclick = e => {
     const b = e.currentTarget;
     if (!navigator.geolocation) { setState("This browser can't share location. Pick a stop instead.", true); return; }

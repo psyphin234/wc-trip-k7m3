@@ -5,17 +5,22 @@ window.TRIP = {
   branch: "main",
   stops: [
     { id: "start", name: "Centurion", kind: "home" },
-    { id: "vryburg", name: "Vryburg", lat: -26.9708, lon: 24.7696, kind: "town" },
-    { id: "redsands", name: "Red Sands, Kuruman", short: "Red Sands", lat: -27.5106, lon: 23.3041, kind: "night", nights: "15 to 17 Dec", side: "right" },
-    { id: "upington", name: "Upington", lat: -28.4478, lon: 21.2561, kind: "town" },
-    { id: "kakamas", name: "Kakamas", lat: -28.752, lon: 20.6439, kind: "night", nights: "17 to 19 Dec", side: "right" },
-    { id: "springbok", name: "Springbok", lat: -29.6657, lon: 17.8964, kind: "town" },
-    { id: "skilpad", name: "Skilpad, Namaqua NP", lat: -30.1658, lon: 17.7981, kind: "town" },
-    { id: "hondeklip", name: "Hondeklip Bay", short: "Hondeklip", lat: -30.3177, lon: 17.2786, kind: "night", nights: "19 to 21 Dec", side: "left" },
-    { id: "waterval", name: "Waterval beach camp", short: "Waterval", lat: -31.0978, lon: 17.7298, kind: "night", nights: "21 to 23 Dec", side: "left" },
-    { id: "lamberts", name: "Lambert's Bay", lat: -32.1337, lon: 18.3058, kind: "town" },
+    { id: "vryburg", name: "Vryburg", lat: -26.9708, lon: 24.7696, kind: "fuel", when: "Tue 15 Dec", note: "First fill at Mam's Food, about 400 km from home." },
+    { id: "redsands", name: "Red Sands, Kuruman", short: "Red Sands", lat: -27.5106, lon: 23.3041, kind: "night", nights: "15 to 17 Dec", side: "right", note: "Camping, two nights." },
+    { id: "olifantshoek", name: "Olifantshoek", lat: -27.9306, lon: 22.7381, kind: "fuel", opt: true, when: "Thu 17 Dec", note: "Optional top-up if the tank is low." },
+    { id: "upington", name: "Upington", lat: -28.4478, lon: 21.2561, kind: "fuel", when: "Thu 17 Dec", note: "Fill up." },
+    { id: "kakamas", name: "Kakamas", lat: -28.752, lon: 20.6439, kind: "night", nights: "17 to 19 Dec", side: "right", note: "Hotel, two nights. Augrabies Falls day trip on the 18th." },
+    { id: "kakamasfuel", name: "Kakamas town", short: "Kakamas", lat: -28.774, lon: 20.613, kind: "fuel", when: "Sat 19 Dec", note: "Fill up before the long day to the coast." },
+    { id: "pofadder", name: "Pofadder", lat: -29.1275, lon: 19.3917, kind: "fuel", opt: true, when: "Sat 19 Dec", note: "Optional. The only town between Kakamas and Springbok." },
+    { id: "springbok", name: "Springbok", lat: -29.6657, lon: 17.8964, kind: "fuel", when: "Sat 19 Dec", note: "Fill the tank and both 20 L jerry cans. No pump at Hondeklip Bay." },
+    { id: "skilpad", name: "Skilpad, Namaqua NP", short: "Skilpad", lat: -30.1658, lon: 17.7981, kind: "permit", when: "Sat 19 Dec", note: "Stop at the Skilpad office (open 07:30 to 16:00) to collect the Caracal Eco Route permit for the park road to the coast." },
+    { id: "hondeklip", name: "Hondeklip Bay", short: "Hondeklip", lat: -30.3177, lon: 17.2786, kind: "night", nights: "19 to 21 Dec", side: "left", note: "Two nights. No fuel pump here: top up from the jerry cans before leaving." },
+    { id: "waterval", name: "Waterval beach camp", short: "Waterval", lat: -31.0978, lon: 17.7298, kind: "night", nights: "21 to 23 Dec", side: "left", note: "Off-grid beach camp. Little or no signal." },
+    { id: "lutzville", name: "Lutzville", lat: -31.558, lon: 18.352, kind: "fuel", when: "Wed 23 Dec", note: "Fill up at the R362/R363 crossing." },
+    { id: "lamberts", name: "Lambert's Bay", lat: -32.1337, lon: 18.3058, kind: "town", when: "Wed 23 Dec", note: "Lunch at Muisbosskerm at 12:30." },
     { id: "elands", name: "Elands Bay", lat: -32.3131, lon: 18.3558, kind: "town" },
-    { id: "yzerfontein", name: "Yzerfontein", lat: -33.3385, lon: 18.1623, kind: "night", nights: "23 Dec to 3 Jan", side: "left" }
+    { id: "velddrif", name: "Velddrif", lat: -32.7746, lon: 18.1639, kind: "fuel", opt: true, when: "Wed 23 Dec", note: "Optional top-up." },
+    { id: "yzerfontein", name: "Yzerfontein", lat: -33.3385, lon: 18.1623, kind: "night", nights: "23 Dec to 3 Jan", side: "left", note: "Caravan park for Christmas and New Year." }
   ],
   sideTrips: [
     { name: "Augrabies Falls", lat: -28.5917, lon: 20.3383, note: "Day trip from Kakamas, Fri 18 Dec" }

@@ -53,6 +53,15 @@
   </section>
 
   <section class="wrap">
+    <ul class="legend" aria-label="Map key">
+      <li><i class="k-night"></i>Overnight stop</li>
+      <li><i class="k-fuel"></i>Fuel stop</li>
+      <li><i class="k-fuel opt"></i>Optional fuel</li>
+      <li><i class="k-park"></i>Skilpad permit</li>
+      <li><i class="k-line plan"></i>Planned route</li>
+      <li><i class="k-line track"></i>Our recorded track</li>
+    </ul>
+    <p class="hint">Fuel labels appear when you zoom in. Tap any stop for details.</p>
     <div class="scroll strip-box"><ol class="strip" id="strip"></ol></div>
   </section>
 
@@ -99,6 +108,8 @@
         <button id="ciUndo" type="button">Remove last check-in</button>
         <button id="tokForget" type="button">Forget token</button>
       </div>
+      <div class="row small"><button id="gpxBtn" type="button">Download the recorded track (GPX)</button></div>
+      <p class="hint" id="gpxState" role="status"></p>
       <p class="hint">Locations are rounded to about 1 km before they are saved. With no signal, check-ins wait on this phone and are sent when signal returns.</p>
     </div>
   </section>

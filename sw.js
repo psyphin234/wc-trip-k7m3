@@ -1,5 +1,5 @@
 /* Offline copy of the trip page. Bump VERSION whenever any file here changes. */
-const VERSION = "trip-v6";
+const VERSION = "trip-v7";
 const FILES = ["./", "index.html", "css/style.css", "js/app.js", "js/trip.js", "js/data.js",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "manifest.webmanifest", "icon.svg", "img/rig.png"];
 const TILES = "trip-tiles";
@@ -21,9 +21,11 @@ self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.hostname === "api.github.com") return;
   // Live check-ins: network first, saved copy when offline
-  if (url.origin === location.origin && url.pathname.endsWith("/status.json")) {
-    e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put("status.json", copy)); return r; })
-      .catch(() => caches.match("status.json").then(r => r || new Response('{"checkins":[]}', { headers: { "Content-Type": "application/json" } }))));
+  const live = url.origin === location.origin && (url.pathname.endsWith("/status.json") ? "status.json" : url.pathname.endsWith("/track.json") ? "track.json" : "");
+  if (live) {
+    const empty = live === "status.json" ? '{"checkins":[]}' : '{"points":[]}';
+    e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(live, copy)); return r; })
+      .catch(() => caches.match(live).then(r => r || new Response(empty, { headers: { "Content-Type": "application/json" } }))));
     return;
   }
   // Map tiles: keep the ones already seen so the map works without signal

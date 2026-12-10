@@ -18,6 +18,15 @@ and body `{"event_type":"gps","client_payload":{"lat":"%LAT","lon":"%LON","t":"%
 we moved under 1 km in the last 2.5 h, keeps the newest 20 automatic points, pushes, and requests a Pages build.
 Tested end to end on 2026-12-10: about 30 s from POST to the live page.
 
+Every point is also appended to `track.json` (3 decimals, about 100 m; skipped within 8 km of the public
+route start, i.e. around home, and when under 300 m from the previous point). The map draws it as the pink
+line, and the `#family` panel has "Download the recorded track (GPX)". The phone's own GPSLogger GPX file is
+the full-precision copy, and it also covers stretches with no signal.
+
+Map markers: fuel stops (dark pump, dashed = optional; labels from zoom 7) and the Skilpad permit stop
+(green diamond, always labelled) come from `js/trip.js` (`kind: "fuel"` / `"permit"`, with `when` and `note`
+shown in the tap popup).
+
 ## The token
 
 A fine-grained personal access token: GitHub > Settings > Developer settings > Fine-grained tokens. Repository access: only `wc-trip-k7m3`. Permissions: Contents, read and write. Expiry: after the trip (e.g. 31 Jan 2027). It is stored only in the phone's browser storage. If a phone is lost, delete the token on GitHub.

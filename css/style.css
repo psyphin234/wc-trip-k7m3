@@ -66,6 +66,24 @@ button:disabled{opacity:.55;cursor:wait}
 .pin.town{background:#fff;border-color:var(--sea)}
 .pin.side{background:transparent;border:2px dashed var(--sea)}
 .pin.home{background:var(--sea);border-color:#fff}
+.fuel{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;background:#1d2b36;color:#fff;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.fuel.opt{background:#fff;color:#1d2b36;border:2px dashed #1d2b36}
+.park{width:18px;height:18px;margin:0;background:#2f8a3c;border:2px solid #fff;transform:rotate(45deg);border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.leaflet-tooltip.park-lbl{border-color:#2f8a3c}
+.leaflet-tooltip.fuel-lbl{font-weight:400}
+.leaflet-popup-content .pop b{display:block;font-size:15px}
+.leaflet-popup-content .pop span{display:block;color:#4b5f6c;font-size:13px}
+.leaflet-popup-content .pop p{margin:6px 0 0;font-size:14px;line-height:1.4}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:12px 0 0;padding:0;font-size:14px;color:var(--muted)}
+.legend li{display:flex;align-items:center;gap:7px}
+.legend i{display:inline-block;flex:none}
+.k-night{width:13px;height:13px;border-radius:50%;background:var(--daisy);border:2px solid var(--sea2)}
+.k-fuel{width:13px;height:13px;border-radius:3px;background:#1d2b36;border:2px solid #fff;box-shadow:0 0 0 1px #1d2b36}
+.k-fuel.opt{background:transparent;border:2px dashed var(--ink)}
+.k-park{width:11px;height:11px;background:#2f8a3c;transform:rotate(45deg);border-radius:2px}
+.k-line{width:24px;height:4px;border-radius:2px}
+.k-line.plan{background:#2f6f95}
+.k-line.track{background:#ff1fb4}
 .us{position:relative;width:84px;height:34px}
 .leaflet-container .us img{position:absolute;left:0;top:0;width:84px !important;height:auto;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 2px 3px rgba(0,0,0,.55))}
 .us i{position:absolute;left:34px;top:20px;width:16px;height:16px;border-radius:50%;background:var(--us);border:3px solid #fff;box-shadow:0 0 0 2px #1a0612,0 1px 6px rgba(0,0,0,.6)}
