@@ -213,7 +213,7 @@ function renderNow(cur) {
   let kind = "Right now", where = "", src = "", next = "";
   const near = nearestStop(cur.ll, 25);
   if (cur.fresh) {
-    kind = `Checked in ${ago(Date.parse(cur.loc.t))}`;
+    kind = cur.loc.auto ? `Phone GPS, ${ago(Date.parse(cur.loc.t))}` : `Checked in ${ago(Date.parse(cur.loc.t))}`;
     where = cur.loc.stop ? `At ${cur.loc.stop}` : near ? `Near ${near.name}` : "On the road";
     if (p.state === "drive" && !cur.loc.stop) where += `, heading for ${p.to.name}`;
     src = cur.loc.msg ? `“${cur.loc.msg}”` : "";

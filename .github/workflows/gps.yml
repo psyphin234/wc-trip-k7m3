@@ -1,0 +1,38 @@
+name: GPS check-in
+# Triggered by the phone (GPSLogger) with a POST to /repos/{owner}/{repo}/dispatches
+on:
+  repository_dispatch:
+    types: [gps]
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: status-json
+  cancel-in-progress: false
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add the position and push
+        env:
+          PAYLOAD: ${{ toJson(github.event.client_payload) }}
+        run: |
+          git config user.name "trip-gps"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            out=$(python3 .github/scripts/add_gps.py); echo "$out"
+            [ "$(echo "$out" | tail -1)" = "changed" ] || exit 0
+            git commit -qam "GPS check-in" && git push -q origin HEAD:main && echo "pushed=1" >> "$GITHUB_ENV" && break
+            echo "Push failed, retrying"; sleep $((i * 5))
+          done
+      - name: Rebuild the site
+        if: env.pushed == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" --silent || echo "Pages build request failed; the next push will rebuild"
