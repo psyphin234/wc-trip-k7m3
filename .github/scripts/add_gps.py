@@ -13,8 +13,9 @@ p = json.loads(os.environ.get("PAYLOAD") or "{}")
 now = datetime.now(timezone.utc)
 
 def num(v):
+    # GPSLogger may send numbers or strings, and with a South African locale a comma decimal ("-25,84")
     try:
-        return float(v)
+        return float(str(v).strip().replace(",", "."))
     except (TypeError, ValueError):
         return None
 

@@ -12,7 +12,8 @@ Unlisted page at **https://psyphin.co.za/wc-trip-k7m3/** (a GitHub Pages project
 GPSLogger (by mendhak) runs with the screen off and every 30 min POSTs to
 `https://api.github.com/repos/psyphin234/wc-trip-k7m3/dispatches` with headers
 `Authorization: Bearer <token>`, `Accept: application/vnd.github+json`, `Content-Type: application/json`
-and body `{"event_type":"gps","client_payload":{"lat":%LAT,"lon":%LON,"t":"%TIME"}}`.
+and body `{"event_type":"gps","client_payload":{"lat":"%LAT","lon":"%LON","t":"%TIME"}}`
+(lat/lon quoted so a comma decimal from the phone's locale can't break the JSON).
 `.github/workflows/gps.yml` runs `.github/scripts/add_gps.py`, which rounds to 2 decimals, skips the point if
 we moved under 1 km in the last 2.5 h, keeps the newest 20 automatic points, pushes, and requests a Pages build.
 Tested end to end on 2026-12-10: about 30 s from POST to the live page.
