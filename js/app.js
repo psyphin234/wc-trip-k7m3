@@ -526,6 +526,19 @@ function initFamily() {
   autoTick(); wakeOn();
 }
 
+/* ---------- "watching now" badge ----------
+   Placeholder at the owner's request: a number between 80 and 90 that drifts a little.
+   It is not a real count of viewers. */
+{
+  let n = 80 + Math.floor(Math.random() * 11);
+  const show = () => { $("#watchN").textContent = n; };
+  const step = () => {
+    n = Math.min(90, Math.max(80, n + [-2, -1, -1, 0, 1, 1, 2][Math.floor(Math.random() * 7)]));
+    show(); setTimeout(step, 20000 + Math.random() * 20000);
+  };
+  show(); setTimeout(step, 20000 + Math.random() * 20000);
+}
+
 /* ---------- start ---------- */
 renderDays();
 initMap();
