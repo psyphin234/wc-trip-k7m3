@@ -7,6 +7,16 @@ Unlisted page at **https://psyphin.co.za/wc-trip-k7m3/** (a GitHub Pages project
 - Family check-in: open **https://psyphin.co.za/wc-trip-k7m3/#family** on your phone, paste the token once, then tap *Check in with my location*. Each check-in is committed to `status.json` in this repo through the GitHub API. Locations are rounded to 2 decimals (about 1 km). With no signal, check-ins wait on the phone and are sent when signal returns.
 - Preview another moment: `?at=2026-12-19T12:00` (SA time).
 
+## Phone GPS in the background (Android, GPSLogger)
+
+GPSLogger (by mendhak) runs with the screen off and every 30 min POSTs to
+`https://api.github.com/repos/psyphin234/wc-trip-k7m3/dispatches` with headers
+`Authorization: Bearer <token>`, `Accept: application/vnd.github+json`, `Content-Type: application/json`
+and body `{"event_type":"gps","client_payload":{"lat":%LAT,"lon":%LON,"t":"%TIME"}}`.
+`.github/workflows/gps.yml` runs `.github/scripts/add_gps.py`, which rounds to 2 decimals, skips the point if
+we moved under 1 km in the last 2.5 h, keeps the newest 20 automatic points, pushes, and requests a Pages build.
+Tested end to end on 2026-12-10: about 30 s from POST to the live page.
+
 ## The token
 
 A fine-grained personal access token: GitHub > Settings > Developer settings > Fine-grained tokens. Repository access: only `wc-trip-k7m3`. Permissions: Contents, read and write. Expiry: after the trip (e.g. 31 Jan 2027). It is stored only in the phone's browser storage. If a phone is lost, delete the token on GitHub.
