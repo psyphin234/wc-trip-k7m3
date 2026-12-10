@@ -20,6 +20,8 @@ window.TRIP = {
   sideTrips: [
     { name: "Augrabies Falls", lat: -28.5917, lon: 20.3383, note: "Day trip from Kakamas, Fri 18 Dec" }
   ],
+  // The way home is hidden until it is planned: set showHome to true to show it again
+  showHome: false,
   // Indicative way home: not planned, drawn dashed
   homeRoute: [[-33.3385, 18.1623], [-30.9688, 22.1291], [-29.6689, 22.7488], [-28.7435, 24.7626], [-25.87, 28.19]],
   homeKm: 1515,

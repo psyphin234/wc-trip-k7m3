@@ -20,7 +20,10 @@ LEGS.forEach(l => l.pts.forEach(p => {
   path.push([p[0], p[1], q ? q[2] + hav(q, p) : 0, l.id]);
 }));
 const OUT_KM = path.length ? path[path.length - 1][2] : 0;
-const TOTAL_KM = OUT_KM + T.homeKm;
+const HOME_ON = T.showHome !== false;
+const HOME_ROUTE = HOME_ON ? T.homeRoute : [];
+const TOTAL_KM = OUT_KM + (HOME_ON ? T.homeKm : 0);
+const DAYS = T.days.filter(d => HOME_ON || !d.home);
 
 const S = {};
 let from = 0;
@@ -48,12 +51,12 @@ function pathTo(km) {
   out.push(pointAt(km));
   return out;
 }
-const homeLens = T.homeRoute.slice(1).map((p, i) => hav(T.homeRoute[i], p));
+const homeLens = HOME_ROUTE.slice(1).map((p, i) => hav(HOME_ROUTE[i], p));
 const homeLen = homeLens.reduce((a, b) => a + b, 0);
 function homeTo(f) {
-  let left = f * homeLen; const out = [T.homeRoute[0]];
+  let left = f * homeLen; const out = [HOME_ROUTE[0]];
   for (let i = 0; i < homeLens.length; i++) {
-    const a = T.homeRoute[i], b = T.homeRoute[i + 1];
+    const a = HOME_ROUTE[i], b = HOME_ROUTE[i + 1];
     if (left <= homeLens[i]) { const g = left / homeLens[i]; out.push([a[0] + g * (b[0] - a[0]), a[1] + g * (b[1] - a[1])]); return out; }
     left -= homeLens[i]; out.push(b);
   }
@@ -88,7 +91,7 @@ const fmtKm = k => Math.round(k).toLocaleString("en-US");
 
 /* ---------- where the plan says we are ---------- */
 const D = T.drives.map(d => ({ t0: ts(d[0]), t1: ts(d[1]), a: S[d[2]], b: S[d[3]] }));
-const H = T.homeDrives.map(h => ({ t0: ts(h[0]), t1: ts(h[1]), f0: h[2], f1: h[3] }));
+const H = (HOME_ON ? T.homeDrives : []).map(h => ({ t0: ts(h[0]), t1: ts(h[1]), f0: h[2], f1: h[3] }));
 function plan(t) {
   if (t < D[0].t0) return { state: "before", km: 0, stop: S.start, next: D[0] };
   for (let i = 0; i < D.length; i++) {
@@ -97,6 +100,7 @@ function plan(t) {
     if (t <= d.t1) return { state: "drive", km: d.a.km + (t - d.t0) / (d.t1 - d.t0) * (d.b.km - d.a.km), from: d.a, to: d.b, eta: d.t1 };
   }
   const last = D[D.length - 1].b;
+  if (!H.length) return { state: "at", km: last.km, stop: last, next: null };
   if (t < H[0].t0) return { state: "at", km: last.km, stop: last, next: { t0: H[0].t0, home: true } };
   for (let i = 0; i < H.length; i++) {
     const h = H[i];
@@ -163,7 +167,7 @@ function initMap() {
     maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   }).addTo(map);
   document.documentElement.classList.toggle("darkmap", dark);
-  L.polyline(T.homeRoute, { color: BLUE, weight: 3, opacity: .7, dashArray: "6 9" }).addTo(map);
+  L.polyline(HOME_ROUTE, { color: BLUE, weight: 3, opacity: .7, dashArray: "6 9" }).addTo(map);
   LEGS.forEach(l => L.polyline(l.pts, { color: BLUE, weight: 4, opacity: .85 }).addTo(map));
   doneLine = L.polyline([], { color: RED, weight: 6, opacity: .95 }).addTo(map);
   doneHome = L.polyline([], { color: RED, weight: 5, opacity: .95, dashArray: "6 9" }).addTo(map);
@@ -175,7 +179,7 @@ function initMap() {
     m.bindTooltip(narrow ? (s.short || s.name) : s.name + (s.nights ? ", " + s.nights : ""), { className: "lbl", direction: s.side || "right", offset: [s.side === "left" ? -10 : 10, 0], permanent: night });
   });
   T.sideTrips.forEach(s => L.marker([s.lat, s.lon], { icon: pin("side", 14), keyboard: false }).addTo(map).bindTooltip(`${s.name}: ${s.note}`, { className: "lbl", direction: "top" }));
-  usMarker = L.marker(pointAt(0), { icon: L.divIcon({ className: "", html: '<div class="us" style="width:22px;height:22px"><b></b><i></i></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 1000, title: "Where we are" }).addTo(map);
+  usMarker = L.marker(pointAt(0), { icon: L.divIcon({ className: "", html: '<div class="us"><img src="img/rig.png" alt="" width="84" height="19"><b></b><i></i></div>', iconSize: [84, 34], iconAnchor: [42, 28] }), zIndexOffset: 1000, title: "Where we are" }).addTo(map);
   fitAll();
   $("#btnAll").onclick = fitAll;
   $("#btnUs").onclick = () => map.setView(usMarker.getLatLng(), 10);
@@ -183,12 +187,12 @@ function initMap() {
 function fitAll() {
   if (!map) return;
   const n = $("#map").clientWidth < 600;
-  map.fitBounds(L.latLngBounds([...path.map(p => [p[0], p[1]]), ...T.homeRoute]), { paddingTopLeft: [n ? 80 : 170, 30], paddingBottomRight: [n ? 80 : 110, 60] });
+  map.fitBounds(L.latLngBounds([...path.map(p => [p[0], p[1]]), ...HOME_ROUTE]), { paddingTopLeft: [n ? 80 : 170, 30], paddingBottomRight: [n ? 80 : 110, 60] });
 }
 function showDay(day) {
   if (!map) return;
   if (day.legs) map.fitBounds(L.latLngBounds(LEGS.filter(l => day.legs.includes(l.id)).flatMap(l => l.pts)), { padding: [30, 30] });
-  else if (day.home) map.fitBounds(L.latLngBounds(T.homeRoute), { padding: [30, 30] });
+  else if (day.home && HOME_ROUTE.length) map.fitBounds(L.latLngBounds(HOME_ROUTE), { padding: [30, 30] });
   else if (day.at) map.setView([S[day.at].lat, S[day.at].lon], 11);
   $("#map").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
 }
@@ -233,7 +237,7 @@ function renderNow(cur) {
     src = cur.loc ? `Last check-in ${ago(Date.parse(cur.loc.t))}.` : p.state === "before" ? "" : "No check-ins yet.";
   }
   if (p.state === "drive") next = `<b>${esc(p.to.name)}</b>about ${hm(p.eta)}, ${fmtKm(Math.max(0, p.to.km - cur.km))} km to go`;
-  else if (p.state === "before" || p.state === "at") next = p.next.home ? `<b>Heading home</b>${dayStr(p.next.t0)}, about ${hm(p.next.t0)}` : `<b>Next: ${esc(p.next.b.name)}</b>leaving ${dayStr(p.next.t0)} about ${hm(p.next.t0)}`;
+  else if ((p.state === "before" || p.state === "at") && p.next) next = p.next.home ? `<b>Heading home</b>${dayStr(p.next.t0)}, about ${hm(p.next.t0)}` : `<b>Next: ${esc(p.next.b.name)}</b>leaving ${dayStr(p.next.t0)} about ${hm(p.next.t0)}`;
   else if (p.state === "overnight" || p.state === "homeward") next = `<b>Home</b>${dayStr(H[H.length - 1].t1)}, rough guess`;
   $("#nowKind").textContent = kind;
   $("#nowWhere").textContent = where;
@@ -252,7 +256,7 @@ function renderStrip(cur) {
     for (let i = 0; i < items.length - 1; i++) if (cur.km >= items[i].km) pos = i + Math.min(1, (cur.km - items[i].km) / ((items[i + 1].km - items[i].km) || 1));
     if (cur.km >= items[items.length - 1].km - .5) pos = items.length - 1;
   }
-  const all = [...items.map(s => [s.short || s.name, s.nights || "Leave 15 Dec"]), ["Home", "about 4 Jan"]];
+  const all = [...items.map(s => [s.short || s.name, s.nights || "Leave 15 Dec"]), ...(HOME_ON ? [["Home", "about 4 Jan"]] : [])];
   all.forEach((a, i) => {
     const li = el("li", Math.abs(pos - i) < .03 ? "here" : i < pos ? "done" : "");
     li.append(el("b", "", a[0]), el("span", "", a[1])); ol.append(li);
@@ -270,7 +274,7 @@ function renderStrip(cur) {
 
 function renderDays() {
   const today = ymd(now()), ol = $("#days"); ol.textContent = "";
-  T.days.forEach(d => {
+  DAYS.forEach(d => {
     const end = d.to || d.d, isToday = today >= d.d && today <= end;
     const li = el("li", isToday ? "today" : end < today ? "past" : "");
     li.tabIndex = 0;
