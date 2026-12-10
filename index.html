@@ -62,8 +62,9 @@
       <li><i class="k-park"></i>Skilpad permit</li>
       <li><i class="k-line plan"></i>Planned route</li>
       <li><i class="k-line track"></i>Our recorded track</li>
+      <li><i class="k-cam"></i>Photo</li>
     </ul>
-    <p class="hint">Fuel labels appear when you zoom in. Tap any stop for details.</p>
+    <p class="hint">Fuel labels appear when you zoom in. Tap any stop or photo for details.</p>
     <div class="scroll strip-box"><ol class="strip" id="strip"></ol></div>
   </section>
 
@@ -92,8 +93,14 @@
       <label for="ciMsg">Message (optional)</label>
       <textarea id="ciMsg" maxlength="140" rows="2" placeholder="Fuel stop in Springbok, all good"></textarea>
       <div class="row">
+        <button id="ciPhotoBtn" type="button">Add photos</button>
+        <input type="file" id="ciPhoto" accept="image/*" multiple hidden>
+      </div>
+      <div class="thumbs" id="ciThumbs"></div>
+      <p class="hint">Up to 4 photos. They're made smaller and their location data is removed before sending. Anyone with the link can see them.</p>
+      <div class="row">
         <button id="ciGps" type="button" class="pri">Check in with my location</button>
-        <button id="ciNoLoc" type="button">Post message only</button>
+        <button id="ciNoLoc" type="button">Post without location</button>
       </div>
       <div class="auto">
         <label class="tog" for="autoOn"><input type="checkbox" id="autoOn"> Auto check-in every 30 min</label>

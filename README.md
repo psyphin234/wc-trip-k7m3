@@ -41,3 +41,13 @@ A fine-grained personal access token: GitHub > Settings > Developer settings > F
 - `vendor/leaflet/`: Leaflet 1.9.4
 
 Keep private data out: no booking numbers, stand numbers, costs, phone numbers, home address or names. This repo is public.
+
+## Photos
+
+The `#family` panel has "Add photos" (up to 4 per check-in). On the phone each photo is redrawn at most
+1600 px on the long side as a new JPEG (quality 0.8), so the camera's EXIF data (GPS position, time, phone
+model) is never sent. Photos waiting for signal are kept in the browser's IndexedDB (`tripPhotos`) and the
+check-in in the `tripQueue`; each photo is uploaded to `photos/<id>.jpg` with the same token, then the
+check-in is added to `status.json` with a `photos` list. They show under "From the road" and as camera
+markers on the map. "Remove last check-in" also deletes its photos. The repo is public, so the photos are
+too. The 15 Dec reset workflow deletes `photos/`.

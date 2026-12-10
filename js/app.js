@@ -128,8 +128,11 @@ const clean = list => (Array.isArray(list) ? list : []).filter(c => c && typeof 
   msg: typeof c.msg === "string" ? c.msg.slice(0, 140) : "",
   stop: typeof c.stop === "string" ? c.stop.slice(0, 60) : "",
   auto: c.auto === true,
+  photos: Array.isArray(c.photos) ? c.photos.filter(p => typeof p === "string" && PHOTO_RE.test(p)).slice(0, 4) : [],
+  waiting: Array.isArray(c.pics) ? c.pics.length : 0,
   pending: !!c.pending
 }));
+const PHOTO_RE = /^photos\/[\w-]+\.jpg$/;
 function checkins() {
   let base = status;
   if (famStatus && (famStatus.updated || "") > (status.updated || "")) base = famStatus;
@@ -167,7 +170,8 @@ function current() {
 }
 
 /* ---------- map ---------- */
-let map = null, doneLine, doneHome, usMarker, trackLine;
+let map = null, doneLine, doneHome, usMarker, trackLine, photoLayer, photoSig = "";
+const CAM = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M5.5 2.5h5l1 1.5H14a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h2.5zM8 6a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0 1.4a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/></svg>';
 const zoomLabels = []; // [marker, text, options]: labels shown only when zoomed in
 const labelOn = new Map();
 function syncLabels() {
@@ -216,6 +220,7 @@ function initMap() {
   });
   T.sideTrips.forEach(s => L.marker([s.lat, s.lon], { icon: pin("side", 14), keyboard: false }).addTo(map).bindTooltip(`${s.name}: ${s.note}`, { className: "lbl", direction: "top" }));
   trackLine = L.polyline([], { color: "#ff1fb4", weight: 3.5, opacity: .95 }).addTo(map);
+  photoLayer = L.layerGroup().addTo(map);
   usMarker = L.marker(pointAt(0), { icon: L.divIcon({ className: "", html: '<div class="us"><img src="img/rig.png" alt="" width="84" height="19"><b></b><i></i></div>', iconSize: [84, 40], iconAnchor: [42, 28] }), zIndexOffset: 1000, title: "Where we are" }).addTo(map);
   fitAll();
   syncLabels();
@@ -346,9 +351,41 @@ function renderLog(list) {
     li.append(el("time", "", `${dayStr(t)}, ${hm(t)}`));
     li.append(el("span", "pl", c.stop ? c.stop : near ? `Near ${near.name}` : c.lat != null ? "On the road" : "Message"));
     if (c.msg) li.append(el("span", "m", c.msg));
+    if (c.photos.length) li.append(photoStrip(c.photos, c.photos.length === 1 ? "ph one" : "ph"));
+    if (c.waiting) li.append(el("span", "wait", c.waiting === 1 ? "1 photo waiting to send" : `${c.waiting} photos waiting to send`));
     if (c.auto) li.append(el("span", "au", "Automatic update"));
     if (c.pending) li.append(el("span", "wait", "Waiting for signal on this phone"));
     ul.append(li);
+  });
+}
+
+function photoStrip(list, cls) {
+  const box = el("div", cls);
+  list.forEach(p => {
+    const a = el("a"); a.href = p; a.target = "_blank"; a.rel = "noopener";
+    const img = el("img"); img.src = p; img.alt = "Photo from the road"; img.loading = "lazy"; img.decoding = "async";
+    // A brand-new photo takes about a minute to appear on the site: hide it until then
+    img.onerror = () => { a.hidden = true; };
+    a.append(img); box.append(a);
+  });
+  return box;
+}
+function renderPhotos(list) {
+  const shown = list.filter(c => c.photos.length && c.lat != null).slice(0, 80);
+  const sig = shown.map(c => c.t + c.photos.length).join();
+  if (sig === photoSig) return;
+  photoSig = sig; photoLayer.clearLayers();
+  shown.forEach(c => {
+    const m = L.marker([c.lat, c.lon], { icon: L.divIcon({ className: "", html: `<div class="cam">${CAM}</div>`, iconSize: [26, 26], iconAnchor: [13, 13] }), zIndexOffset: 500, keyboard: false, title: "Photo" });
+    m.bindPopup(() => {
+      const d = el("div", "pop pop-ph"), t = Date.parse(c.t);
+      d.append(photoStrip(c.photos.slice(0, 1), ""));
+      d.append(el("b", "", c.stop || (nearestStop([c.lat, c.lon], 30) ? "Near " + nearestStop([c.lat, c.lon], 30).name : "On the road")));
+      d.append(el("span", "", `${dayStr(t)}, ${hm(t)}${c.photos.length > 1 ? ` · ${c.photos.length} photos, see "From the road"` : ""}`));
+      if (c.msg) d.append(el("p", "", c.msg));
+      return d;
+    }, { maxWidth: 260, minWidth: 200 });
+    photoLayer.addLayer(m);
   });
 }
 
@@ -360,15 +397,16 @@ function render() {
     doneLine.setLatLngs(pathTo(Math.min(cur.km, OUT_KM)));
     doneHome.setLatLngs(cur.ret ? homeTo(cur.ret) : []);
     trackLine.setLatLngs(track.map(p => [p[1], p[2]]));
+    renderPhotos(cur.list);
   }
 }
 
 /* ---------- family check-in (#family) ---------- */
 function isFamily() { return location.hash === "#family"; }
 const tok = () => LS.get("tripToken") || "";
-const API = `https://api.github.com/repos/${T.repo}/contents/status.json`;
-async function gh(method, body) {
-  const r = await fetch(API + (method === "GET" ? `?ref=${T.branch}&t=${Date.now()}` : ""), {
+const API = `https://api.github.com/repos/${T.repo}/contents/`;
+async function gh(method, body, path = "status.json") {
+  const r = await fetch(API + path + (method === "GET" ? `?ref=${T.branch}&t=${Date.now()}` : ""), {
     method, cache: "no-store",
     headers: { Authorization: "Bearer " + tok(), Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined
@@ -397,10 +435,22 @@ async function flush() {
   if (!q.length || !tok() || flushing) return;
   flushing = true; setState(q.length > 1 ? `Sending ${q.length} check-ins` : "Sending");
   try {
+    for (const c of q) {
+      while (c.pics && c.pics.length) {
+        const key = c.pics[0];
+        setState("Sending photo");
+        const blob = await idb.get(key);
+        if (blob) await putPhoto(`photos/${key}.jpg`, blob);
+        c.photos = [...(c.photos || []), `photos/${key}.jpg`].filter((p, i, a) => a.indexOf(p) === i);
+        c.pics = c.pics.slice(1);
+        saveQueued(c); idb.del(key).catch(() => {});
+      }
+    }
     const sent = new Set(q.map(c => c.t));
+    const out = q.map(({ pics, pending, ...c }) => c);
     famStatus = await commit(d => {
       const have = new Set(d.checkins.map(c => c.t));
-      const all = [...q.filter(c => !have.has(c.t)), ...d.checkins].sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
+      const all = [...out.filter(c => !have.has(c.t)), ...d.checkins].sort((a, b) => Date.parse(b.t) - Date.parse(a.t));
       d.checkins = [...all.filter(c => !c.auto).slice(0, 150), ...all.filter(c => c.auto).slice(0, 20)];
     }, q.every(c => c.auto) ? "Automatic check-in" : "Check-in");
     LS.set("tripQueue", JSON.stringify(queue().filter(c => !sent.has(c.t))));
@@ -409,13 +459,75 @@ async function flush() {
     setState([401, 403, 404].includes(e.status) ? "GitHub refused the token. Check it has write access to this trip, or save a new one." : "No signal right now. It's saved on this phone and will be sent when you're back online.", true);
   } finally { flushing = false; render(); }
 }
-function addCheckin(extra) {
+async function addCheckin(extra) {
   const c = { t: new Date().toISOString(), ...extra };
   const m = $("#ciMsg").value.trim().slice(0, 140);
   if (m) c.msg = m;
-  if (c.lat == null && !c.msg) { setState("Type a message first.", true); return; }
+  if (c.lat == null && !c.msg && !picked.length) { setState("Type a message or add a photo first.", true); return; }
+  if (picked.length) {
+    const id = c.t.replace(/\D/g, "").slice(0, 14) + "-" + Math.random().toString(36).slice(2, 7);
+    c.pics = [];
+    try { for (let i = 0; i < picked.length; i++) { const key = `${id}-${i + 1}`; await idb.put(key, picked[i].blob); c.pics.push(key); } }
+    catch (e) { c.pics.forEach(k => idb.del(k).catch(() => {})); setState("Couldn't save the photos on this phone. Try fewer photos.", true); return; }
+    clearPicked();
+  }
   const q = queue(); q.unshift(c); LS.set("tripQueue", JSON.stringify(q));
   $("#ciMsg").value = ""; render(); flush();
+}
+
+/* ---------- photos: picked on the phone, kept in IndexedDB until sent ---------- */
+const idb = (() => {
+  let p;
+  const open = () => p || (p = new Promise((res, rej) => {
+    const r = indexedDB.open("tripPhotos", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("p");
+    r.onsuccess = () => res(r.result); r.onerror = () => { p = null; rej(r.error); };
+  }));
+  const run = (mode, fn) => open().then(db => new Promise((res, rej) => {
+    const tx = db.transaction("p", mode), req = fn(tx.objectStore("p"));
+    tx.oncomplete = () => res(req.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+  }));
+  return { get: k => run("readonly", s => s.get(k)), put: (k, v) => run("readwrite", s => s.put(v, k)), del: k => run("readwrite", s => s.delete(k)) };
+})();
+let picked = []; // [{ blob, url }]
+function clearPicked() { picked.forEach(x => URL.revokeObjectURL(x.url)); picked = []; drawPicked(); }
+function drawPicked() {
+  const box = $("#ciThumbs"); box.textContent = "";
+  picked.forEach((x, i) => {
+    const d = el("div"), img = el("img"), b = el("button", "", "×");
+    img.src = x.url; img.alt = `Photo ${i + 1}`;
+    b.type = "button"; b.setAttribute("aria-label", `Remove photo ${i + 1}`);
+    b.onclick = () => { URL.revokeObjectURL(x.url); picked.splice(i, 1); drawPicked(); };
+    d.append(img, b); box.append(d);
+  });
+  $("#ciPhotoBtn").textContent = picked.length ? `Add more photos (${picked.length} of 4)` : "Add photos";
+  $("#ciPhotoBtn").disabled = picked.length >= 4;
+}
+// Redraw the photo at most 1600 px on the long side as a new JPEG. The new file carries no
+// EXIF data, so the camera's GPS position, date and phone model never leave the phone.
+async function shrink(file) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+  catch (e) {
+    src = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("decode")); i.src = URL.createObjectURL(file); });
+  }
+  const k = Math.min(1, 1600 / Math.max(src.width, src.height));
+  const cv = document.createElement("canvas");
+  cv.width = Math.round(src.width * k); cv.height = Math.round(src.height * k);
+  cv.getContext("2d").drawImage(src, 0, 0, cv.width, cv.height);
+  if (src.close) src.close();
+  return new Promise((res, rej) => cv.toBlob(b => (b ? res(b) : rej(new Error("encode"))), "image/jpeg", 0.8));
+}
+const blobB64 = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
+async function putPhoto(path, blob) {
+  try { await gh("PUT", { message: "Photo", content: await blobB64(blob), branch: T.branch }, path); }
+  catch (e) { if (e.status !== 422) throw e; } // 422: already uploaded by an earlier try
+}
+function saveQueued(c) { LS.set("tripQueue", JSON.stringify(queue().map(x => (x.t === c.t ? c : x)))); }
+async function deletePhotos(list) {
+  for (const p of list) {
+    try { const f = await gh("GET", null, p); await gh("DELETE", { message: "Remove photo", sha: f.sha, branch: T.branch }, p); } catch (e) {}
+  }
 }
 const r2 = x => Math.round(x * 100) / 100;
 
@@ -495,6 +607,18 @@ function initFamily() {
       { enableHighAccuracy: true, timeout: 25000, maximumAge: 120000 });
   };
   $("#ciNoLoc").onclick = () => addCheckin({});
+  $("#ciPhotoBtn").onclick = () => $("#ciPhoto").click();
+  $("#ciPhoto").onchange = async e => {
+    const files = [...e.target.files].slice(0, 4 - picked.length); e.target.value = "";
+    if (!files.length) return;
+    setState(files.length > 1 ? "Preparing photos" : "Preparing photo");
+    let bad = 0;
+    for (const f of files) {
+      try { const blob = await shrink(f); picked.push({ blob, url: URL.createObjectURL(blob) }); } catch (err) { bad++; }
+    }
+    drawPicked();
+    setState(bad ? "One or more photos couldn't be read. Try a JPEG from the camera." : "Photos ready. Add a message if you like, then check in.", !!bad);
+  };
   $("#ciStopGo").onclick = () => {
     const s = [...T.stops, ...T.sideTrips].find(x => x.name === sel.value);
     if (s) addCheckin({ lat: s.lat, lon: s.lon, stop: s.name });
@@ -505,8 +629,18 @@ function initFamily() {
     if (Date.now() - armed > 4000) { armed = Date.now(); b.textContent = "Tap again to remove it"; setTimeout(() => { b.textContent = "Remove last check-in"; }, 4000); return; }
     armed = 0; b.textContent = "Remove last check-in";
     const q = queue();
-    if (q.length) { q.shift(); LS.set("tripQueue", JSON.stringify(q)); setState("Removed the unsent check-in."); render(); return; }
-    try { famStatus = await commit(d => { d.checkins.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); d.checkins.shift(); }, "Remove last check-in"); setState("Removed."); render(); }
+    if (q.length) {
+      const gone = q.shift(); LS.set("tripQueue", JSON.stringify(q));
+      (gone.pics || []).forEach(k => idb.del(k).catch(() => {}));
+      if (gone.photos && gone.photos.length) deletePhotos(gone.photos);
+      setState("Removed the unsent check-in."); render(); return;
+    }
+    try {
+      let gone = null;
+      famStatus = await commit(d => { d.checkins.sort((a, b) => Date.parse(b.t) - Date.parse(a.t)); gone = d.checkins.shift(); }, "Remove last check-in");
+      setState("Removed."); render();
+      if (gone && Array.isArray(gone.photos)) deletePhotos(gone.photos.filter(p => PHOTO_RE.test(p)));
+    }
     catch (err) { setState("Couldn't remove it right now. Try again with signal.", true); }
   };
   $("#autoOn").checked = autoOn();

@@ -1,5 +1,5 @@
 name: Reset logging at trip start
-# Clears every check-in (status.json) and the recorded track (track.json).
+# Clears every check-in (status.json), the recorded track (track.json) and all photos (photos/).
 # Runs by itself at 02:30 SA time on Tue 15 Dec 2026, before we leave. The date check
 # stops it from doing anything on 15 Dec in later years.
 # Run it by hand from the Actions tab: type RESET to clear now, or DRYRUN to test without changing anything.
@@ -38,16 +38,17 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: env.skip != '1'
-      - name: Clear status.json and track.json
+      - name: Clear check-ins, track and photos
         if: env.skip != '1'
         run: |
           git config user.name "trip-gps"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in 1 2 3 4; do
             git fetch -q origin main && git reset -q --hard origin/main
-            echo "Before: $(grep -c '"t"' status.json) check-ins, $(grep -c '^\["' track.json) track points"
+            echo "Before: $(grep -c '"t"' status.json) check-ins, $(grep -c '^\["' track.json) track points, $(ls photos 2>/dev/null | wc -l) photos"
             printf '{\n "checkins": [],\n "updated": "%s"\n}\n' "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" > status.json
             printf '{"points": [\n]}\n' > track.json
+            git rm -rq --ignore-unmatch photos
             git add status.json track.json
             if [ "$dry" = "1" ]; then git diff --cached --stat; echo "Dry run done"; exit 0; fi
             git commit -qm "Trip start: reset all logging" && git push -q origin HEAD:main && echo "pushed=1" >> "$GITHUB_ENV" && break

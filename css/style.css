@@ -83,6 +83,18 @@ button:disabled{opacity:.55;cursor:wait}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:12px 0 0;padding:0;font-size:14px;color:var(--muted)}
 .legend li{display:flex;align-items:center;gap:7px}
 .legend i{display:inline-block;flex:none}
+.k-cam{width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid var(--us)}
+.cam{width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid var(--us);color:#1d2b36;display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.ph{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ph a{display:block;line-height:0}
+.ph img{width:128px;height:128px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:var(--line)}
+.ph.one img{width:min(100%,320px);height:auto;max-height:320px}
+.leaflet-popup-content .pop-ph img{display:block;width:240px;max-width:100%;height:auto;border-radius:8px;margin-bottom:6px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.thumbs:not(:empty){margin-top:10px}
+.thumbs div{position:relative;line-height:0}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.thumbs button{position:absolute;top:-8px;right:-8px;min-height:0;width:28px;height:28px;padding:0;border-radius:50%;background:var(--red);border-color:var(--red);color:#fff;line-height:1}
 .k-night{width:13px;height:13px;border-radius:50%;background:var(--daisy);border:2px solid var(--sea2)}
 .k-fuel{width:13px;height:13px;border-radius:3px;background:#1d2b36;border:2px solid #fff;box-shadow:0 0 0 1px #1d2b36}
 .k-fuel.opt{background:transparent;border:2px dashed var(--ink)}

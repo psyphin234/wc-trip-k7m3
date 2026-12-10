@@ -1,15 +1,16 @@
 /* Offline copy of the trip page. Bump VERSION whenever any file here changes. */
-const VERSION = "trip-v13";
+const VERSION = "trip-v14";
 const FILES = ["./", "index.html", "css/style.css", "js/app.js", "js/trip.js", "js/data.js",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "manifest.webmanifest", "icon.svg", "img/rig.png"];
 const TILES = "trip-tiles";
+const PHOTOS = "trip-photos";
 const MAX_TILES = 800;
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== TILES).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== TILES && k !== PHOTOS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 async function trimTiles() {
@@ -26,6 +27,11 @@ self.addEventListener("fetch", e => {
     const empty = live === "status.json" ? '{"checkins":[]}' : '{"points":[]}';
     e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(live, copy)); return r; })
       .catch(() => caches.match(live).then(r => r || new Response(empty, { headers: { "Content-Type": "application/json" } }))));
+    return;
+  }
+  // Photos never change once uploaded: keep each one after the first view
+  if (url.origin === location.origin && url.pathname.includes("/photos/")) {
+    e.respondWith(caches.open(PHOTOS).then(c => c.match(req, { ignoreSearch: true }).then(hit => hit || fetch(req).then(r => { if (r.ok) c.put(req, r.clone()); return r; }))));
     return;
   }
   // Map tiles: keep the ones already seen so the map works without signal
