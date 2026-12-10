@@ -50,6 +50,9 @@ button:disabled{opacity:.55;cursor:wait}
 .now-k{font-size:14px;color:var(--muted);font-weight:600}
 .now-where{font-size:clamp(20px,2.6vw,28px);font-weight:800;line-height:1.15}
 .now-src{font-size:14px;color:var(--muted)}
+.now-fix{font-size:14px;color:var(--muted);margin-top:4px!important}
+.now-fix a{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.now-fix span{white-space:normal}
 .now-next{text-align:right;font-size:15px;color:var(--muted);max-width:30ch}
 .now-next b{color:var(--ink);display:block;font-size:17px}
 
@@ -94,13 +97,13 @@ button:disabled{opacity:.55;cursor:wait}
 .strip-box{overflow-x:auto;margin-top:18px;padding-bottom:6px}
 .strip{display:flex;list-style:none;margin:0;padding:22px 0 0;min-width:720px;position:relative}
 .strip::before{content:"";position:absolute;left:12px;right:12px;top:29px;height:4px;background:var(--line);border-radius:2px}
-.strip li{flex:1 1 0;position:relative;padding-top:20px;font-size:13px;line-height:1.3;text-align:center}
-.strip li::before{content:"";position:absolute;top:0;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--bg);border:3px solid var(--line)}
+.strip li{flex:1 1 0;position:relative;padding-top:34px;font-size:13px;line-height:1.3;text-align:center}
+.strip li::before{content:"";position:absolute;z-index:1;top:0;left:50%;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--bg);border:3px solid var(--line)}
 .strip li.done::before{border-color:var(--red);background:var(--red)}
 .strip li.here::before{width:20px;height:20px;margin-left:-10px;top:-3px;background:var(--red);border-color:var(--bg);box-shadow:0 0 0 3px var(--red)}
 .strip b{display:block;font-size:14px}
 .strip span{color:var(--muted)}
-.strip-fill{position:absolute;left:12px;top:29px;height:4px;background:var(--red);border-radius:2px;width:0}
+.strip-fill{position:absolute;z-index:0;left:12px;top:29px;height:4px;background:var(--red);border-radius:2px;width:0}
 
 .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px;margin-top:40px}
 .hint{color:var(--muted);font-size:14px;margin:-4px 0 12px}

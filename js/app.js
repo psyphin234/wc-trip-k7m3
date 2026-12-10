@@ -273,7 +273,7 @@ function renderNow(cur) {
     else if (p.state === "overnight") where = "Stopped for the night on the way home";
     else if (p.state === "homeward") where = "On the way home";
     else where = "Home again";
-    src = cur.loc ? `Last check-in ${ago(Date.parse(cur.loc.t))}.` : p.state === "before" ? "" : "No check-ins yet.";
+    src = "";
   }
   if (p.state === "drive") next = `<b>${esc(p.to.name)}</b>about ${hm(p.eta)}, ${fmtKm(Math.max(0, p.to.km - cur.km))} km to go`;
   else if ((p.state === "before" || p.state === "at") && p.next) next = p.next.home ? `<b>Heading home</b>${dayStr(p.next.t0)}, about ${hm(p.next.t0)}` : `<b>Next: ${esc(p.next.b.name)}</b>leaving ${dayStr(p.next.t0)} about ${hm(p.next.t0)}`;
@@ -281,6 +281,13 @@ function renderNow(cur) {
   $("#nowKind").textContent = kind;
   $("#nowWhere").textContent = where;
   $("#nowSrc").textContent = src;
+  const fix = $("#nowFix"); fix.textContent = "";
+  if (cur.loc) {
+    const t = Date.parse(cur.loc.t), ll = `${cur.loc.lat.toFixed(2)}, ${cur.loc.lon.toFixed(2)}`;
+    const a = el("a", "", ll); a.href = `https://www.google.com/maps?q=${cur.loc.lat},${cur.loc.lon}`; a.target = "_blank"; a.rel = "noopener";
+    const rel = ago(t);
+    fix.append("Last position ", a, el("span", "", ` at ${hm(t)} on ${dayStr(t)}${rel.startsWith("on ") ? "" : ` (${rel})`}`));
+  } else fix.textContent = "No position received yet.";
   $("#nowNext").innerHTML = next;
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
