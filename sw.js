@@ -1,5 +1,5 @@
 /* Offline copy of the trip page. Bump VERSION whenever any file here changes. */
-const VERSION = "trip-v4";
+const VERSION = "trip-v5";
 const FILES = ["./", "index.html", "css/style.css", "js/app.js", "js/trip.js", "js/data.js",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "manifest.webmanifest", "icon.svg", "img/rig.png"];
 const TILES = "trip-tiles";

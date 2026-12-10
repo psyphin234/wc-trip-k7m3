@@ -179,7 +179,7 @@ function initMap() {
     m.bindTooltip(narrow ? (s.short || s.name) : s.name + (s.nights ? ", " + s.nights : ""), { className: "lbl", direction: s.side || "right", offset: [s.side === "left" ? -10 : 10, 0], permanent: night });
   });
   T.sideTrips.forEach(s => L.marker([s.lat, s.lon], { icon: pin("side", 14), keyboard: false }).addTo(map).bindTooltip(`${s.name}: ${s.note}`, { className: "lbl", direction: "top" }));
-  usMarker = L.marker(pointAt(0), { icon: L.divIcon({ className: "", html: '<div class="us"><img src="img/rig.png" alt="" width="84" height="19"><b></b><i></i></div>', iconSize: [84, 34], iconAnchor: [42, 28] }), zIndexOffset: 1000, title: "Where we are" }).addTo(map);
+  usMarker = L.marker(pointAt(0), { icon: L.divIcon({ className: "", html: '<div class="us"><img src="img/rig.png" alt="" width="84" height="19"><b></b><i></i></div>', iconSize: [84, 40], iconAnchor: [42, 28] }), zIndexOffset: 1000, title: "Where we are" }).addTo(map);
   fitAll();
   $("#btnAll").onclick = fitAll;
   $("#btnUs").onclick = () => map.setView(usMarker.getLatLng(), 10);

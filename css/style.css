@@ -13,6 +13,7 @@
 --sea:#0b3a57;
 --sea2:light-dark(#0b3a57,#7fb6d6);
 --red:light-dark(#c4421f,#ff7a52);
+--us:#ff1fb4;
 --daisy:#f2a541}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -44,7 +45,7 @@ button:disabled{opacity:.55;cursor:wait}
 
 .now-wrap{margin-top:-44px;position:relative;z-index:500}
 .now{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,auto);gap:6px 16px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:18px 20px;box-shadow:0 6px 18px rgba(4,20,30,.12)}
-.now .dot{width:18px;height:18px;border-radius:50%;background:var(--red);box-shadow:0 0 0 5px color-mix(in srgb,var(--red) 25%,transparent)}
+.now .dot{width:18px;height:18px;border-radius:50%;background:var(--us);box-shadow:0 0 0 5px color-mix(in srgb,var(--us) 30%,transparent)}
 .now p{margin:0}
 .now-k{font-size:14px;color:var(--muted);font-weight:600}
 .now-where{font-size:clamp(20px,2.6vw,28px);font-weight:800;line-height:1.15}
@@ -67,9 +68,9 @@ button:disabled{opacity:.55;cursor:wait}
 .pin.home{background:var(--sea);border-color:#fff}
 .us{position:relative;width:84px;height:34px}
 .leaflet-container .us img{position:absolute;left:0;top:0;width:84px !important;height:auto;filter:drop-shadow(0 0 1px #fff) drop-shadow(0 2px 3px rgba(0,0,0,.55))}
-.us i{position:absolute;left:36px;top:22px;width:12px;height:12px;border-radius:50%;background:var(--red);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5)}
-.us b{position:absolute;left:30px;top:16px;width:24px;height:24px;border-radius:50%;background:var(--red);opacity:.35;animation:pulse 2.2s ease-out infinite}
-@keyframes pulse{from{transform:scale(.4);opacity:.55}to{transform:scale(1.4);opacity:0}}
+.us i{position:absolute;left:34px;top:20px;width:16px;height:16px;border-radius:50%;background:var(--us);border:3px solid #fff;box-shadow:0 0 0 2px #1a0612,0 1px 6px rgba(0,0,0,.6)}
+.us b{position:absolute;left:26px;top:12px;width:32px;height:32px;border-radius:50%;background:var(--us);opacity:.5;animation:pulse 2s ease-out infinite}
+@keyframes pulse{from{transform:scale(.4);opacity:.7}to{transform:scale(1.6);opacity:0}}
 @media(prefers-reduced-motion:reduce){.us b{animation:none;opacity:.25}.bar i{transition:none}}
 
 .strip-box{overflow-x:auto;margin-top:18px;padding-bottom:6px}
