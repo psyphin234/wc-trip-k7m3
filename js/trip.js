@@ -45,16 +45,16 @@ window.TRIP = {
     ["2027-01-04T07:00", "2027-01-04T16:00", 0.55, 1]
   ],
   days: [
-    { d: "2026-12-15", n: 1, title: "Centurion to Red Sands", km: 561, hrs: "about 7 h", legs: ["Day 1"], text: "N14 through Vryburg and Kuruman. Dinner at the Red Sands restaurant.", night: "Red Sands, Kuruman (camping)" },
-    { d: "2026-12-16", n: 2, title: "Rest day at Red Sands", text: "Pool, play area and a braai: chicken sosaties and mielies.", night: "Red Sands", at: "redsands" },
-    { d: "2026-12-17", n: 3, title: "Red Sands to Kakamas", km: 326, hrs: "about 4 h", legs: ["Day 3"], text: "N14 through Upington. Arriving in the early evening.", night: "Kakamas" },
-    { d: "2026-12-18", n: 4, title: "Augrabies Falls", text: "Day trip to the falls, and maybe the Riemvasmaak hot springs on the gravel.", night: "Kakamas", at: "kakamas" },
-    { d: "2026-12-19", n: 5, title: "Kakamas to Hondeklip Bay", km: 466, hrs: "about 7.5 h", legs: ["Day 5"], text: "Pofadder and Springbok, then Skilpad in the Namaqua National Park and about 95 km of gravel to the sea.", night: "Hondeklip Bay" },
-    { d: "2026-12-20", n: 6, title: "Hondeklip Bay", text: "Coffee at The Shack, lunch at Dop en Kreef, and a crayfish day off the rocks.", night: "Hondeklip Bay", at: "hondeklip" },
-    { d: "2026-12-21", n: 7, title: "Coast road to Waterval", km: 113, hrs: "3 to 4 h", legs: ["Day 7"], text: "Through the Namaqua NP coastal section past Groenriviermond. Off-grid beach camp: expect no signal until the 23rd at least. We might stay another night, leaving by the 24th at the latest.", night: "Waterval beach camp" },
-    { d: "2026-12-22", n: 8, title: "Beach day at Waterval", text: "Wind, sand and a braai: lamb chops and roosterkoek.", night: "Waterval beach camp", at: "waterval" },
-    { d: "2026-12-23", n: 9, title: "Waterval to Yzerfontein", km: 358, hrs: "about 6.5 h", legs: ["Day 9a", "Day 9b"], text: "Lunch at Muisbosskerm in Lambert's Bay at 12:30, then Elands Bay, Velddrif and the R27. Arriving about 17:30.", night: "Yzerfontein" },
-    { d: "2026-12-24", to: "2027-01-02", n: "10 to 19", title: "Yzerfontein", text: "Christmas by the sea, crayfish days on 26 Dec and 2 Jan, and lunch at Die Strandloper in Langebaan.", night: "Yzerfontein", at: "yzerfontein" },
+    { d: "2026-12-15", wx: "redsands", n: 1, title: "Centurion to Red Sands", km: 561, hrs: "about 7 h", legs: ["Day 1"], text: "N14 through Vryburg and Kuruman. Dinner at the Red Sands restaurant.", night: "Red Sands, Kuruman (camping)" },
+    { d: "2026-12-16", wx: "redsands", n: 2, title: "Rest day at Red Sands", text: "Pool, play area and a braai: chicken sosaties and mielies.", night: "Red Sands", at: "redsands" },
+    { d: "2026-12-17", wx: "kakamas", n: 3, title: "Red Sands to Kakamas", km: 326, hrs: "about 4 h", legs: ["Day 3"], text: "N14 through Upington. Arriving in the early evening.", night: "Kakamas" },
+    { d: "2026-12-18", wx: "kakamas", n: 4, title: "Augrabies Falls", text: "Day trip to the falls, and maybe the Riemvasmaak hot springs on the gravel.", night: "Kakamas", at: "kakamas" },
+    { d: "2026-12-19", wx: "hondeklip", n: 5, title: "Kakamas to Hondeklip Bay", km: 466, hrs: "about 7.5 h", legs: ["Day 5"], text: "Pofadder and Springbok, then Skilpad in the Namaqua National Park and about 95 km of gravel to the sea.", night: "Hondeklip Bay" },
+    { d: "2026-12-20", wx: "hondeklip", n: 6, title: "Hondeklip Bay", text: "Coffee at The Shack, lunch at Dop en Kreef, and a crayfish day off the rocks.", night: "Hondeklip Bay", at: "hondeklip" },
+    { d: "2026-12-21", wx: "waterval", n: 7, title: "Coast road to Waterval", km: 113, hrs: "3 to 4 h", legs: ["Day 7"], text: "Through the Namaqua NP coastal section past Groenriviermond. Off-grid beach camp: expect no signal until the 23rd at least. We might stay another night, leaving by the 24th at the latest.", night: "Waterval beach camp" },
+    { d: "2026-12-22", wx: "waterval", n: 8, title: "Beach day at Waterval", text: "Wind, sand and a braai: lamb chops and roosterkoek.", night: "Waterval beach camp", at: "waterval" },
+    { d: "2026-12-23", wx: "yzerfontein", n: 9, title: "Waterval to Yzerfontein", km: 358, hrs: "about 6.5 h", legs: ["Day 9a", "Day 9b"], text: "Lunch at Muisbosskerm in Lambert's Bay at 12:30, then Elands Bay, Velddrif and the R27. Arriving about 17:30.", night: "Yzerfontein" },
+    { d: "2026-12-24", wx: "yzerfontein", to: "2027-01-02", n: "10 to 19", title: "Yzerfontein", text: "Christmas by the sea, crayfish days on 26 Dec and 2 Jan, and lunch at Die Strandloper in Langebaan.", night: "Yzerfontein", at: "yzerfontein" },
     { d: "2027-01-03", n: 20, title: "Heading home", km: 1515, text: "About 1,515 km via Carnarvon, Prieska and Kimberley, with a night on the way. The route isn't fixed yet.", night: "On the way home", home: true }
   ]
 };

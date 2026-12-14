@@ -293,6 +293,7 @@ function renderNow(cur) {
     const rel = ago(t);
     fix.append("Last position ", a, el("span", "", ` at ${hm(t)} on ${dayStr(t)}${rel.startsWith("on ") ? "" : ` (${rel})`}`));
   } else fix.textContent = "No position received yet.";
+  loadWxNow(cur.ll);
   $("#nowNext").innerHTML = next;
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -323,6 +324,99 @@ function renderStrip(cur) {
   });
 }
 
+/* ---------- weather (Open-Meteo: free, no key) ---------- */
+const WX_URL = "https://api.open-meteo.com/v1/forecast?timezone=Africa%2FJohannesburg&";
+const WX_PLACES = [...new Set(T.days.map(d => d.wx).filter(Boolean))].map(id => T.stops.find(s => s.id === id)).filter(Boolean);
+const WX_CODES = [[0, "☀️", "Clear"], [1, "🌤️", "Mostly clear"], [2, "⛅", "Partly cloudy"], [3, "☁️", "Cloudy"], [45, "🌫️", "Fog"],
+  [51, "🌦️", "Drizzle"], [61, "🌧️", "Light rain"], [63, "🌧️", "Rain"], [65, "🌧️", "Heavy rain"], [66, "🌧️", "Freezing rain"],
+  [71, "🌨️", "Snow"], [80, "🌦️", "Showers"], [81, "🌧️", "Heavy showers"], [82, "⛈️", "Violent showers"], [85, "🌨️", "Snow showers"],
+  [95, "⛈️", "Thunderstorms"], [96, "⛈️", "Thunderstorms with hail"]];
+const wxInfo = c => { let r = WX_CODES[0]; for (const x of WX_CODES) if (c >= x[0]) r = x; return { icon: r[1], text: r[2] }; };
+const addDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+let wx = null;
+try { const c = JSON.parse(LS.get("tripWx") || "null"); if (c && c.places && c.v === 1) wx = c; } catch (e) {}
+let wxBusy = false;
+async function loadWeather() {
+  if (wxBusy || !WX_PLACES.length || (wx && Date.now() - wx.at < 3 * 3600e3)) return;
+  wxBusy = true;
+  try {
+    const q = `latitude=${WX_PLACES.map(s => s.lat.toFixed(2)).join(",")}&longitude=${WX_PLACES.map(s => s.lon.toFixed(2)).join(",")}` +
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max&forecast_days=16";
+    const r = await fetch(WX_URL + q);
+    if (r.ok) {
+      let d = await r.json(); if (!Array.isArray(d)) d = [d];
+      const places = {};
+      WX_PLACES.forEach((s, i) => { const x = d[i] && d[i].daily; if (x && Array.isArray(x.time)) places[s.id] = x; });
+      wx = { v: 1, at: Date.now(), places }; LS.set("tripWx", JSON.stringify(wx)); renderDays();
+    }
+  } catch (e) {} finally { wxBusy = false; }
+}
+function wxDay(id, date) {
+  const x = wx && wx.places[id]; if (!x) return null;
+  const i = x.time.indexOf(date); if (i < 0) return null;
+  const n = k => (Array.isArray(x[k]) && typeof x[k][i] === "number" ? x[k][i] : null);
+  if (n("temperature_2m_max") == null) return null;
+  return { code: n("weather_code") || 0, max: Math.round(n("temperature_2m_max")), min: Math.round(n("temperature_2m_min")),
+    rain: n("precipitation_probability_max"), wind: Math.round(n("wind_speed_10m_max") || 0), gust: Math.round(n("wind_gusts_10m_max") || 0) };
+}
+function wxBox(d, today) {
+  if (!d.wx) return null;
+  const s = T.stops.find(x => x.id === d.wx); if (!s) return null;
+  const place = s.short || s.name, end = d.to || d.d;
+  if (end < today) return null;
+  const dates = []; for (let x = d.d; x <= end; x = addDays(x, 1)) if (x >= today) dates.push(x);
+  const box = el("div", "wx"), have = dates.map(x => [x, wxDay(d.wx, x)]).filter(p => p[1]);
+  if (!have.length) {
+    const from = addDays(dates[0], -15);
+    if (wx) box.append(el("span", "later", from > today ? `${place} forecast from ${dayStr(noon(from))}` : `${place} forecast soon`));
+    return wx ? box : null;
+  }
+  const detail = w => `${wxInfo(w.code).text}, ${w.max}° / ${w.min}°` + (w.rain >= 20 ? `, ${w.rain}% chance of rain` : "") + `, wind ${w.wind} km/h` + (w.gust >= 50 ? `, gusts ${w.gust}` : "");
+  if (dates.length === 1) {
+    const w = have[0][1], c = el("span", "w");
+    c.title = detail(w);
+    c.append(el("span", "e", wxInfo(w.code).icon), el("b", "", `${w.max}° / ${w.min}°`), el("small", "", `${place}: ${wxInfo(w.code).text.toLowerCase()}` + (w.rain >= 20 ? `, ${w.rain}% rain` : "") + `, wind ${w.wind} km/h`));
+    if (w.gust >= 50) c.append(el("small", "gust", `gusts ${w.gust}`));
+    box.append(c);
+  } else {
+    box.append(el("small", "later", `${place}:`));
+    have.forEach(([x, w]) => {
+      const c = el("span", "w"); c.title = `${dayStr(noon(x))}: ${detail(w)}`;
+      c.append(el("small", "", dayStr(noon(x)).slice(0, 6)), el("span", "e", wxInfo(w.code).icon), el("b", "", `${w.max}°`));
+      if (w.gust >= 50) c.append(el("small", "gust", "windy"));
+      box.append(c);
+    });
+    const last = have[have.length - 1][0];
+    if (last < dates[dates.length - 1]) {
+      const from = addDays(addDays(last, 1), -15), left = dates.filter(x => x > last).length;
+      box.append(el("small", "later", from > today ? `${left} more day${left > 1 ? "s" : ""} from ${dayStr(noon(from))}` : `${left} more day${left > 1 ? "s" : ""} soon`));
+    }
+  }
+  return box;
+}
+let wxNow = null, wxNowBusy = false;
+async function loadWxNow(ll) {
+  const box = $("#nowWx"); if (!box || !ll) return;
+  const key = ll.map(v => v.toFixed(1)).join(",");
+  const show = () => {
+    box.textContent = "";
+    if (!wxNow || wxNow.key !== key) return;
+    const i = wxInfo(wxNow.code);
+    box.append(`${i.icon} Weather here now: `, el("b", "", `${wxNow.temp}°`), `, ${i.text.toLowerCase()}, wind ${wxNow.wind} km/h` + (wxNow.gust >= 50 ? `, gusts ${wxNow.gust}` : ""));
+  };
+  show();
+  if (wxNowBusy || (wxNow && wxNow.key === key && Date.now() - wxNow.at < 3600e3)) return;
+  wxNowBusy = true;
+  try {
+    const [la, lo] = key.split(",");
+    const r = await fetch(WX_URL + `latitude=${la}&longitude=${lo}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m`);
+    if (r.ok) {
+      const c = (await r.json()).current;
+      if (c && typeof c.temperature_2m === "number") { wxNow = { key, at: Date.now(), temp: Math.round(c.temperature_2m), code: c.weather_code || 0, wind: Math.round(c.wind_speed_10m || 0), gust: Math.round(c.wind_gusts_10m || 0) }; show(); }
+    }
+  } catch (e) {} finally { wxNowBusy = false; }
+}
+
 function renderDays() {
   const today = ymd(now()), ol = $("#days"); ol.textContent = "";
   DAYS.forEach(d => {
@@ -335,6 +429,7 @@ function renderDays() {
     const h = el("h3", "", d.title); if (isToday) h.append(el("span", "chip", "Today"));
     const meta = [d.km ? `${fmtKm(d.km)} km` + (d.hrs ? `, ${d.hrs}` : "") : "", `Night: ${d.night}`].filter(Boolean).join(". ");
     body.append(h, el("p", "", d.text), el("p", "meta", meta));
+    const w = wxBox(d, today); if (w) body.append(w);
     li.append(when, body);
     li.onclick = () => showDay(d);
     li.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showDay(d); } };
@@ -682,6 +777,8 @@ render();
 loadStatus();
 setInterval(loadStatus, 120000);
 setInterval(render, 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadStatus(); renderDays(); } });
+loadWeather();
+setInterval(loadWeather, 3600e3);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadStatus(); renderDays(); loadWeather(); } });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
