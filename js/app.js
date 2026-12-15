@@ -756,14 +756,14 @@ function initFamily() {
 }
 
 /* ---------- "watching now" badge ----------
-   Placeholder at the owner's request: a number from MIN to MAX that drifts by 1 every 20 to 40 s.
+   Placeholder at the owner's request: a number from MIN to MAX that drifts by up to 3 every 20 to 40 s.
    Not a real count of viewers. */
 {
-  const MIN = 2, MAX = 5;
+  const MIN = 20, MAX = 50;
   let n = MIN + Math.floor(Math.random() * (MAX - MIN + 1));
   const show = () => { $("#watchN").textContent = n; };
   const step = () => {
-    n = Math.min(MAX, Math.max(MIN, n + [-1, 0, 1][Math.floor(Math.random() * 3)]));
+    n = Math.min(MAX, Math.max(MIN, n + [-3, -2, -1, 0, 1, 2, 3][Math.floor(Math.random() * 7)]));
     show(); setTimeout(step, 20000 + Math.random() * 20000);
   };
   show(); setTimeout(step, 20000 + Math.random() * 20000);
