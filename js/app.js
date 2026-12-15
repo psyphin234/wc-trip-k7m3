@@ -794,5 +794,18 @@ setInterval(render, 60000);
 loadWeather();
 setInterval(loadWeather, 3600e3);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadStatus(); renderDays(); loadWeather(); } });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator) {
+  // When a new version of the page is installed, reload once so it shows straight away
+  // (otherwise the saved copy would only be replaced on the next visit).
+  const hadWorker = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!hadWorker || reloaded) return;
+    reloaded = true;
+    const typing = document.activeElement && /^(TEXTAREA|INPUT)$/.test(document.activeElement.tagName) && document.activeElement.value;
+    if (!typing && !picked.length) location.reload();
+  });
+  navigator.serviceWorker.register("sw.js").then(r => { r.update().catch(() => {}); }).catch(() => {});
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {}); });
+}
 }

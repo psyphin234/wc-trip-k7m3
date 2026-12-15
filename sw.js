@@ -1,5 +1,5 @@
 /* Offline copy of the trip page. Bump VERSION whenever any file here changes. */
-const VERSION = "trip-v17";
+const VERSION = "trip-v18";
 const FILES = ["./", "index.html", "css/style.css", "js/app.js", "js/trip.js", "js/data.js",
   "vendor/leaflet/leaflet.js", "vendor/leaflet/leaflet.css", "manifest.webmanifest", "icon.svg", "img/rig.png"];
 const TILES = "trip-tiles";
@@ -7,7 +7,8 @@ const PHOTOS = "trip-photos";
 const MAX_TILES = 800;
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: "reload" skips the browser cache, so a new version never saves an older copy of a file
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION && k !== TILES && k !== PHOTOS).map(k => caches.delete(k)))).then(() => self.clients.claim()));
