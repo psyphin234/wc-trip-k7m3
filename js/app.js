@@ -218,6 +218,11 @@ function initMap() {
     else if (s.kind === "fuel") zoomLabels.push([m, `Fuel${s.opt ? " (optional)" : ""}: ${s.short || s.name}`, { ...o, className: "lbl fuel-lbl" }]);
     else m.bindTooltip(s.name, o);
   });
+  (HOME_ON ? T.homeStops || [] : []).forEach(s => {
+    const m = L.marker([s.lat, s.lon], { icon: pin("night", 18), keyboard: false, title: s.name, zIndexOffset: 200 }).addTo(map);
+    m.bindPopup(popupFor(s), { closeButton: true, maxWidth: 260 });
+    m.bindTooltip(narrow ? s.name : `${s.name}, ${s.nights}`, { className: "lbl", direction: s.side || "right", offset: [10, 0], permanent: true });
+  });
   T.sideTrips.forEach(s => L.marker([s.lat, s.lon], { icon: pin("side", 14), keyboard: false }).addTo(map).bindTooltip(`${s.name}: ${s.note}`, { className: "lbl", direction: "top" }));
   trackLine = L.polyline([], { color: "#ff1fb4", weight: 3.5, opacity: .95 }).addTo(map);
   photoLayer = L.layerGroup().addTo(map);
@@ -252,8 +257,10 @@ function renderTop(cur) {
   $("#kmTotal").textContent = fmtKm(TOTAL_KM);
   $("#kmBar").style.width = Math.min(100, driven / TOTAL_KM * 100).toFixed(1) + "%";
   const n = Math.round((noon(today) - noon("2026-12-15")) / 864e5) + 1;
-  if (n >= 1 && n <= 20) $("#dayline").textContent = `Day ${n} of 20, ${dayStr(nowT)}`;
-  else if (n > 20) $("#dayline").textContent = "Trip over. Thanks for following along.";
+  // Trip length in days, from the first day to the last day of the plan
+  const N = Math.round((noon(DAYS[DAYS.length - 1].to || DAYS[DAYS.length - 1].d) - noon("2026-12-15")) / 864e5) + 1;
+  if (n >= 1 && n <= N) $("#dayline").textContent = `Day ${n} of ${N}, ${dayStr(nowT)}`;
+  else if (n > N) $("#dayline").textContent = "Trip over. Thanks for following along.";
 }
 
 function renderNow(cur) {
@@ -275,7 +282,7 @@ function renderNow(cur) {
       const nearPlan = nearestStop(cur.ll, 30);
       where = nearPlan && nearPlan !== p.to ? `Near ${nearPlan.name}, heading for ${p.to.name}` : `On the road to ${p.to.name}`;
     } else if (p.state === "at") where = `At ${p.stop.name}`;
-    else if (p.state === "overnight") where = "Stopped for the night on the way home";
+    else if (p.state === "overnight") { const hs = (T.homeStops || [])[0]; where = hs ? `Overnight in ${hs.name}, on the way home` : "Stopped for the night on the way home"; }
     else if (p.state === "homeward") where = "On the way home";
     else where = "Home again";
     src = "";
@@ -301,14 +308,20 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;"
 function renderStrip(cur) {
   const ol = $("#strip"); ol.textContent = "";
   const items = STRIP.map(id => S[id]);
+  const HS = HOME_ON ? T.homeStops || [] : [], HF = HS.length ? T.homeDrives.slice(0, -1).map(h => h[3]) : [];
   let pos;
-  if (cur.ret) pos = items.length - 1 + cur.ret;
+  if (cur.ret) {
+    // between the last stop, the overnight stops on the way home, and Home
+    const marks = [0, ...HF, 1]; let j = 0;
+    while (j < marks.length - 2 && cur.ret >= marks[j + 1]) j++;
+    pos = items.length - 1 + j + Math.min(1, (cur.ret - marks[j]) / ((marks[j + 1] - marks[j]) || 1));
+  }
   else {
     pos = 0;
     for (let i = 0; i < items.length - 1; i++) if (cur.km >= items[i].km) pos = i + Math.min(1, (cur.km - items[i].km) / ((items[i + 1].km - items[i].km) || 1));
     if (cur.km >= items[items.length - 1].km - .5) pos = items.length - 1;
   }
-  const all = [...items.map(s => [s.short || s.name, s.nights || "Leave 15 Dec"]), ...(HOME_ON ? [["Home", "about 4 Jan"]] : [])];
+  const all = [...items.map(s => [s.short || s.name, s.nights || "Leave 15 Dec"]), ...HS.map(s => [s.short || s.name, s.nights]), ...(HOME_ON ? [["Home", T.homeArrive || ""]] : [])];
   all.forEach((a, i) => {
     const li = el("li", Math.abs(pos - i) < .03 ? "here" : i < pos ? "done" : "");
     li.append(el("b", "", a[0]), el("span", "", a[1])); ol.append(li);
@@ -326,7 +339,8 @@ function renderStrip(cur) {
 
 /* ---------- weather (Open-Meteo: free, no key) ---------- */
 const WX_URL = "https://api.open-meteo.com/v1/forecast?timezone=Africa%2FJohannesburg&";
-const WX_PLACES = [...new Set(T.days.map(d => d.wx).filter(Boolean))].map(id => T.stops.find(s => s.id === id)).filter(Boolean);
+const ALL_STOPS = [...T.stops, ...(HOME_ON ? T.homeStops || [] : [])];
+const WX_PLACES = [...new Set(DAYS.map(d => d.wx).filter(Boolean))].map(id => ALL_STOPS.find(s => s.id === id)).filter(Boolean);
 const WX_CODES = [[0, "☀️", "Clear"], [1, "🌤️", "Mostly clear"], [2, "⛅", "Partly cloudy"], [3, "☁️", "Cloudy"], [45, "🌫️", "Fog"],
   [51, "🌦️", "Drizzle"], [61, "🌧️", "Light rain"], [63, "🌧️", "Rain"], [65, "🌧️", "Heavy rain"], [66, "🌧️", "Freezing rain"],
   [71, "🌨️", "Snow"], [80, "🌦️", "Showers"], [81, "🌧️", "Heavy showers"], [82, "⛈️", "Violent showers"], [85, "🌨️", "Snow showers"],
@@ -361,7 +375,7 @@ function wxDay(id, date) {
 }
 function wxBox(d, today) {
   if (!d.wx) return null;
-  const s = T.stops.find(x => x.id === d.wx); if (!s) return null;
+  const s = ALL_STOPS.find(x => x.id === d.wx); if (!s) return null;
   const place = s.short || s.name, end = d.to || d.d;
   if (end < today) return null;
   const dates = []; for (let x = d.d; x <= end; x = addDays(x, 1)) if (x >= today) dates.push(x);
@@ -671,7 +685,7 @@ function initFamily() {
   };
   addEventListener("hashchange", show);
   const sel = $("#ciStop");
-  [...T.stops.filter(s => s.kind !== "home"), ...T.sideTrips].forEach(s => { const o = el("option", "", s.name); o.value = s.name; sel.append(o); });
+  [...T.stops.filter(s => s.kind !== "home"), ...T.sideTrips, ...(HOME_ON ? T.homeStops || [] : [])].forEach(s => { const o = el("option", "", s.name); o.value = s.name; sel.append(o); });
   $("#tokSave").onclick = async () => {
     const v = $("#tok").value.trim(), m = $("#tokMsg");
     if (!v) { m.textContent = "Paste the token first."; return; }
@@ -715,7 +729,7 @@ function initFamily() {
     setState(bad ? "One or more photos couldn't be read. Try a JPEG from the camera." : "Photos ready. Add a message if you like, then check in.", !!bad);
   };
   $("#ciStopGo").onclick = () => {
-    const s = [...T.stops, ...T.sideTrips].find(x => x.name === sel.value);
+    const s = [...T.stops, ...T.sideTrips, ...(T.homeStops || [])].find(x => x.name === sel.value);
     if (s) addCheckin({ lat: s.lat, lon: s.lon, stop: s.name });
   };
   let armed = 0;
