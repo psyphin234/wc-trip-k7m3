@@ -223,6 +223,7 @@ function initMap() {
     m.bindPopup(popupFor(s), { closeButton: true, maxWidth: 260 });
     m.bindTooltip(narrow ? s.name : `${s.name}, ${s.nights}`, { className: "lbl", direction: s.side || "right", offset: [10, 0], permanent: true });
   });
+  if (T.dayTrip) L.polyline(T.dayTrip, { className: "daytrip", weight: 3, dashArray: "2 7", lineCap: "round", interactive: false }).addTo(map);
   T.sideTrips.forEach(s => L.marker([s.lat, s.lon], { icon: pin("side", 14), keyboard: false }).addTo(map).bindTooltip(`${s.name}: ${s.note}`, { className: "lbl", direction: "top" }));
   trackLine = L.polyline([], { color: "#ff1fb4", weight: 3.5, opacity: .95 }).addTo(map);
   photoLayer = L.layerGroup().addTo(map);
@@ -241,6 +242,7 @@ function fitAll() {
 function showDay(day) {
   if (!map) return;
   if (day.legs) map.fitBounds(L.latLngBounds(LEGS.filter(l => day.legs.includes(l.id)).flatMap(l => l.pts)), { padding: [30, 30] });
+  else if (day.dayTrip && T.dayTrip) map.fitBounds(L.latLngBounds(T.dayTrip), { padding: [30, 30] });
   else if (day.home && HOME_ROUTE.length) map.fitBounds(L.latLngBounds(HOME_ROUTE), { padding: [30, 30] });
   else if (day.at) map.setView([S[day.at].lat, S[day.at].lon], 11);
   $("#map").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
