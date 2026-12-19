@@ -60,6 +60,11 @@ button:disabled{opacity:.55;cursor:wait}
 .now-next b{color:var(--ink);display:block;font-size:17px}
 
 .mapwrap{position:relative;margin-top:16px}
+.to-itin{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom,0px));z-index:1200;transform:translate(-50%,12px);opacity:0;visibility:hidden;transition:opacity .2s,transform .2s,visibility 0s .2s;background:var(--daisy);color:#1d2b36;border:2px solid #fff;box-shadow:0 4px 16px rgba(0,0,0,.4);border-radius:999px;padding:10px 20px;max-width:calc(100vw - 32px);white-space:nowrap}
+.to-itin.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .2s,transform .2s,visibility 0s}
+.to-itin:hover{border-color:#fff;filter:brightness(1.05)}
+#itinerary{scroll-margin-top:12px}
+#itinerary:focus{outline:none}
 #map{height:clamp(360px,62vh,640px);background:var(--panel);border-block:1px solid var(--line)}
 .map-btns{position:absolute;right:max(16px,4vw);bottom:20px;z-index:500;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .map-btns button{box-shadow:0 2px 8px rgba(0,0,0,.2)}
@@ -109,7 +114,7 @@ button:disabled{opacity:.55;cursor:wait}
 .us i{position:absolute;left:34px;top:20px;width:16px;height:16px;border-radius:50%;background:var(--us);border:3px solid #fff;box-shadow:0 0 0 2px #1a0612,0 1px 6px rgba(0,0,0,.6)}
 .us b{position:absolute;left:26px;top:12px;width:32px;height:32px;border-radius:50%;background:var(--us);opacity:.5;animation:pulse 2s ease-out infinite}
 @keyframes pulse{from{transform:scale(.4);opacity:.7}to{transform:scale(1.6);opacity:0}}
-@media(prefers-reduced-motion:reduce){.us b{animation:none;opacity:.25}.bar i{transition:none}}
+@media(prefers-reduced-motion:reduce){.to-itin,.to-itin.on{transition:none}.us b{animation:none;opacity:.25}.bar i{transition:none}}
 
 .strip-box{overflow-x:auto;margin-top:18px;padding-bottom:6px}
 .strip{display:flex;list-style:none;margin:0;padding:22px 0 0;min-width:720px;position:relative}

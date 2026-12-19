@@ -53,6 +53,7 @@
       <button id="btnAll" type="button">Whole trip</button>
       <button id="btnUs" type="button">Zoom to us</button>
     </div>
+    <button id="toItin" class="to-itin" type="button" aria-controls="itinerary">Scroll down to itinerary <span aria-hidden="true">&darr;</span></button>
   </section>
 
   <section class="wrap">
@@ -72,7 +73,7 @@
 
   <section class="wrap cols">
     <div>
-      <h2>Day by day</h2>
+      <h2 id="itinerary" tabindex="-1">Day by day</h2>
       <ol class="days" id="days"></ol>
     </div>
     <div>

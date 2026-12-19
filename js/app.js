@@ -796,6 +796,22 @@ setInterval(render, 60000);
 loadWeather();
 setInterval(loadWeather, 3600e3);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { loadStatus(); renderDays(); loadWeather(); } });
+/* Floating "scroll down to itinerary" button: shown while the map is on screen and the itinerary is not */
+{
+  const btn = $("#toItin"), mapEl = $("#map"), itin = $("#itinerary");
+  if (btn && mapEl && itin && "IntersectionObserver" in window) {
+    let mapSeen = false, itinSeen = false;
+    const upd = () => btn.classList.toggle("on", mapSeen && !itinSeen);
+    new IntersectionObserver(es => { mapSeen = es[es.length - 1].intersectionRatio >= 0.3; upd(); }, { threshold: [0, 0.3, 0.6, 1] }).observe(mapEl);
+    new IntersectionObserver(es => { itinSeen = es[es.length - 1].isIntersecting; upd(); }).observe(itin);
+    btn.onclick = () => {
+      const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      itin.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+      itin.focus({ preventScroll: true });
+    };
+  }
+}
+
 if ("serviceWorker" in navigator) {
   // When a new version of the page is installed, reload once so it shows straight away
   // (otherwise the saved copy would only be replaced on the next visit).
