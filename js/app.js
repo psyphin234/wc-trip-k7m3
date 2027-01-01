@@ -23,6 +23,7 @@ const OUT_KM = path.length ? path[path.length - 1][2] : 0;
 const HOME_ON = T.showHome !== false;
 const HOME_ROUTE = HOME_ON ? T.homeRoute : [];
 const TOTAL_KM = OUT_KM + (HOME_ON ? T.homeKm : 0);
+const HOME_STOPS = HOME_ON ? T.homeStops || [] : [], HOME_PLACES = HOME_ON ? T.homePlaces || [] : [];
 const DAYS = T.days.filter(d => HOME_ON || !d.home);
 
 const S = {};
@@ -69,7 +70,7 @@ function nearestOnPath(ll) {
 }
 function nearestStop(ll, maxKm) {
   let best = null, bd = maxKm;
-  for (const s of [...T.stops, ...T.sideTrips]) { const d = hav([s.lat, s.lon], ll); if (d < bd) { bd = d; best = s; } }
+  for (const s of [...T.stops, ...T.sideTrips, ...HOME_STOPS, ...HOME_PLACES]) { const d = hav([s.lat, s.lon], ll); if (d < bd) { bd = d; best = s; } }
   return best;
 }
 
@@ -104,7 +105,7 @@ function plan(t) {
   if (t < H[0].t0) return { state: "at", km: last.km, stop: last, next: { t0: H[0].t0, home: true } };
   for (let i = 0; i < H.length; i++) {
     const h = H[i];
-    if (t < h.t0) return { state: "overnight", km: OUT_KM, ret: H[i - 1].f1, next: { t0: h.t0, home: true } };
+    if (t < h.t0) return { state: "overnight", km: OUT_KM, ret: H[i - 1].f1, stop: HOME_STOPS[i - 1], next: { t0: h.t0, home: true } };
     if (t <= h.t1) return { state: "homeward", km: OUT_KM, ret: h.f0 + (t - h.t0) / (h.t1 - h.t0) * (h.f1 - h.f0), eta: H[H.length - 1].t1 };
   }
   return { state: "home", km: OUT_KM, ret: 1 };
@@ -204,7 +205,7 @@ function initMap() {
   doneHome = L.polyline([], { color: RED, weight: 5, opacity: .95, dashArray: "6 9" }).addTo(map);
   const pin = (cls, size) => L.divIcon({ className: "", html: `<div class="pin ${cls}" style="width:${size}px;height:${size}px"></div>`, iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
   const narrow = $("#map").clientWidth < 600;
-  T.stops.forEach(s => {
+  [...T.stops, ...HOME_PLACES].forEach(s => {
     const night = s.kind === "night" || s.kind === "home";
     let icon;
     if (s.kind === "fuel") icon = L.divIcon({ className: "", html: `<div class="fuel${s.opt ? " opt" : ""}">${PUMP}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] });
@@ -284,7 +285,7 @@ function renderNow(cur) {
       const nearPlan = nearestStop(cur.ll, 30);
       where = nearPlan && nearPlan !== p.to ? `Near ${nearPlan.name}, heading for ${p.to.name}` : `On the road to ${p.to.name}`;
     } else if (p.state === "at") where = `At ${p.stop.name}`;
-    else if (p.state === "overnight") { const hs = (T.homeStops || [])[0]; where = hs ? `Overnight in ${hs.name}, on the way home` : "Stopped for the night on the way home"; }
+    else if (p.state === "overnight") { const hs = p.stop; where = hs ? `Overnight in ${hs.name}, on the way home` : "Stopped for the night on the way home"; }
     else if (p.state === "homeward") where = "On the way home";
     else where = "Home again";
     src = "";
@@ -687,7 +688,7 @@ function initFamily() {
   };
   addEventListener("hashchange", show);
   const sel = $("#ciStop");
-  [...T.stops.filter(s => s.kind !== "home"), ...T.sideTrips, ...(HOME_ON ? T.homeStops || [] : [])].forEach(s => { const o = el("option", "", s.name); o.value = s.name; sel.append(o); });
+  [...T.stops.filter(s => s.kind !== "home"), ...T.sideTrips, ...HOME_STOPS, ...HOME_PLACES].forEach(s => { const o = el("option", "", s.name); o.value = s.name; sel.append(o); });
   $("#tokSave").onclick = async () => {
     const v = $("#tok").value.trim(), m = $("#tokMsg");
     if (!v) { m.textContent = "Paste the token first."; return; }
@@ -731,7 +732,7 @@ function initFamily() {
     setState(bad ? "One or more photos couldn't be read. Try a JPEG from the camera." : "Photos ready. Add a message if you like, then check in.", !!bad);
   };
   $("#ciStopGo").onclick = () => {
-    const s = [...T.stops, ...T.sideTrips, ...(T.homeStops || [])].find(x => x.name === sel.value);
+    const s = [...T.stops, ...T.sideTrips, ...HOME_STOPS, ...HOME_PLACES].find(x => x.name === sel.value);
     if (s) addCheckin({ lat: s.lat, lon: s.lon, stop: s.name });
   };
   let armed = 0;
